@@ -43,12 +43,15 @@ function railway(factor: number) {
 
 export function createOverlay() {
   const overlay = new MapboxOverlay({ interleaved: false })
-  let previous: number, layers: ReturnType<typeof railway>
+  let cached: { factor: number; layers: ReturnType<typeof railway> } | undefined
+  function clear() {
+    // deck.gl finalizes removed layers. Never reuse one when the height
+    // is unchanged on the return trip from the basemap.
+    cached = undefined
+    overlay.setProps({ layers: [] })
+  }
   function draw(point: Sample, factor: number) {
-    if (factor !== previous) {
-      layers = railway(factor)
-      previous = factor
-    }
+    if (cached?.factor !== factor) cached = { factor, layers: railway(factor) }
     const rail = position(point, factor)
     const ground: typeof rail = [point[1], point[2], point[4] * factor]
     const dot = (id: string, p: typeof rail, size: number, color: typeof red) =>
@@ -68,7 +71,7 @@ export function createOverlay() {
       })
     overlay.setProps({
       layers: [
-        ...layers,
+        ...cached.layers,
         new PathLayer({
           billboard: true,
           id: 'depth',
@@ -84,5 +87,5 @@ export function createOverlay() {
       ],
     })
   }
-  return { overlay, draw }
+  return { overlay, draw, clear }
 }

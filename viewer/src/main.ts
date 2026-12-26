@@ -89,7 +89,7 @@ window.addEventListener('hashchange', () => {
   if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
 })
 const map = initMap()
-const { overlay, draw } = createOverlay()
+const { overlay, draw, clear } = createOverlay()
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
@@ -273,7 +273,9 @@ function setMode(next: string, resetView = true) {
   el('ramp').hidden = online
   map.setMaxZoom(online ? 18 : 11)
   if (online && map.getLayer('terrain')) map.removeLayer('terrain')
-  if (online && map.hasControl(overlay)) map.removeControl(overlay)
+  // Keep a single Deck WebGL context through rapid mode changes.
+  // In GSI mode the native MapLibre line follows the terrain instead.
+  if (online) clear()
   el('shade-control').hidden = !online
   el('dem-info').hidden = !online
   showBasemap(map, online, (el('aerial') as HTMLInputElement).checked)

@@ -44,12 +44,6 @@ function railway(factor: number) {
 export function createOverlay() {
   const overlay = new MapboxOverlay({ interleaved: false })
   let cached: { factor: number; layers: ReturnType<typeof railway> } | undefined
-  function clear() {
-    // deck.gl finalizes removed layers. Never reuse one when the height
-    // is unchanged on the return trip from the basemap.
-    cached = undefined
-    overlay.setProps({ layers: [] })
-  }
   function draw(point: Sample, factor: number) {
     if (cached?.factor !== factor) cached = { factor, layers: railway(factor) }
     const rail = position(point, factor)
@@ -87,5 +81,5 @@ export function createOverlay() {
       ],
     })
   }
-  return { overlay, draw, clear }
+  return { overlay, draw }
 }

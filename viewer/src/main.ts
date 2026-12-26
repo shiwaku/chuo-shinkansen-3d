@@ -89,7 +89,7 @@ window.addEventListener('hashchange', () => {
   if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
 })
 const map = initMap()
-const { overlay, draw, clear } = createOverlay()
+let railway: ReturnType<typeof createOverlay> | undefined
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
@@ -188,7 +188,7 @@ function display(distance: number, follow = false) {
   el('rail').textContent = r.toLocaleString('ja-JP')
   stations.forEach((s, i) => labels[i].classList.toggle('selected', d === s.km))
   if (isOnlineMap()) focusPoint(map, point)
-  else draw(point, factor())
+  else railway?.draw(point, factor())
   const z = model.ground_zoom?.[route.indexOf(point)]
   el('ground').title = z ? 'Mapterhorn Z' + z : 'Mapterhorn'
   chart.draw(point)
@@ -273,13 +273,19 @@ function setMode(next: string, resetView = true) {
   el('ramp').hidden = online
   map.setMaxZoom(online ? 18 : 11)
   if (online && map.getLayer('terrain')) map.removeLayer('terrain')
-  // Keep a single Deck WebGL context through rapid mode changes.
-  // In GSI mode the native MapLibre line follows the terrain instead.
-  if (online) clear()
+  // Only MapLibre draws the route on the DEM. Detach Deck before enabling
+  // terrain and discard its cache: removing a control finalizes its layers.
+  if (online && railway) {
+    map.removeControl(railway.overlay)
+    railway = undefined
+  }
   el('shade-control').hidden = !online
   el('dem-info').hidden = !online
   showBasemap(map, online, (el('aerial') as HTMLInputElement).checked)
-  if (!online && !map.hasControl(overlay)) map.addControl(overlay)
+  if (!online && !railway) {
+    railway = createOverlay()
+    map.addControl(railway.overlay)
+  }
   if (!online && !map.getLayer('terrain')) map.addLayer(terrain(state))
   showStatus()
   if (resetView) overview()

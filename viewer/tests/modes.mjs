@@ -41,6 +41,11 @@ try {
   await page.goto(url)
   await page.waitForSelector('[data-mode=gsi][aria-pressed="false"]')
   await checkRoute(page, 'initial')
+  async function switchMode(mode) {
+    await page.click('[data-mode="' + mode + '"]')
+    await page.waitForSelector('[data-mode="' + mode + '"][aria-pressed="true"]')
+  }
+
   // Each directed transition between the four modes, including all exits from GSI.
   for (const mode of [
     'gsi',
@@ -56,8 +61,7 @@ try {
     'top',
     '3d',
   ]) {
-    await page.click('[data-mode="' + mode + '"]')
-    await page.waitForSelector('[data-mode="' + mode + '"][aria-pressed="true"]')
+    await switchMode(mode)
     await checkRoute(page, mode)
   }
   await page.evaluate(() => {
@@ -65,6 +69,26 @@ try {
       document.querySelector('[data-mode="' + mode + '"]').click()
   })
   await checkRoute(page, 'rapid switches')
+  // Changing the factor must not mask reuse of an already finalized layer.
+  await page.locator('#factor').fill('30')
+  await checkRoute(page, '3d at 30x')
+  await switchMode('gsi')
+  await checkRoute(page, 'gsi after 30x')
+  await switchMode('cut')
+  assert.equal(await page.locator('#factor').inputValue(), '30')
+  await checkRoute(page, 'cut after 30x round trip')
+
+  // Start a fresh document with native terrain and no existing Deck instance.
+  await switchMode('gsi')
+  await page.waitForFunction(() => {
+    const hash = new URLSearchParams(location.hash.slice(1))
+    return hash.get('mode') === 'gsi' && hash.get('map')?.includes('/35.37/138.31')
+  })
+  await page.reload()
+  await page.waitForSelector('[data-mode=gsi][aria-pressed="true"]')
+  await checkRoute(page, 'gsi from URL')
+  await switchMode('3d')
+  await checkRoute(page, '3d after gsi from URL')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

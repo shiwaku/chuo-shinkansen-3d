@@ -1,6 +1,7 @@
 # Original local materials and generated downloads
 /*.html
 /*.glb
+/*.webp
 /*.zip
 /data/*
 !/data/model.json

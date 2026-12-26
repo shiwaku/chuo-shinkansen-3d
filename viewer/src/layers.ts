@@ -1,12 +1,15 @@
 import { PathLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { position, route, stations, type Sample } from './route'
+import { position, route, stations, sections, railColors, type Sample } from './route'
 
 const red: [number, number, number] = [224, 47, 77]
 const white: [number, number, number] = [255, 255, 255]
 const params = { depthCompare: 'always' as const, depthWriteEnabled: false }
 
-function railway(factor: number) {
+function rgb(hex: string): typeof red {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as typeof red
+}
+function railway(factor: number, split: boolean) {
   const path = route.map((point) => position(point, factor))
   const line = (id: string, width: number, color: typeof red) =>
     new PathLayer({
@@ -21,8 +24,26 @@ function railway(factor: number) {
       parameters: params,
     })
   return [
-    line('casing', 6, white),
-    line('line', 3.4, red),
+    line('casing', split ? 4.6 : 6, white),
+    line('line', split ? 2.7 : 3.4, split ? rgb(railColors.below) : red),
+    ...(split
+      ? [
+          new PathLayer({
+            id: 'above',
+            billboard: true,
+            data: sections
+              .filter((s) => !s.below)
+              .map((s) => s.points.map((p) => position(p, factor))),
+            getPath: (d) => d,
+            getColor: rgb(railColors.above),
+            getWidth: 2.7,
+            widthUnits: 'pixels',
+            jointRounded: true,
+            capRounded: true,
+            parameters: params,
+          }),
+        ]
+      : []),
     new ScatterplotLayer({
       billboard: true,
       id: 'stations',
@@ -43,9 +64,10 @@ function railway(factor: number) {
 
 export function createOverlay() {
   const overlay = new MapboxOverlay({ interleaved: false })
-  let cached: { factor: number; layers: ReturnType<typeof railway> } | undefined
-  function draw(point: Sample, factor: number) {
-    if (cached?.factor !== factor) cached = { factor, layers: railway(factor) }
+  let cached: { factor: number; split: boolean; layers: ReturnType<typeof railway> } | undefined
+  function draw(point: Sample, factor: number, split: boolean) {
+    if (cached?.factor !== factor || cached.split !== split)
+      cached = { factor, split, layers: railway(factor, split) }
     const rail = position(point, factor)
     const ground: typeof rail = [point[1], point[2], point[4] * factor]
     const dot = (id: string, p: typeof rail, size: number, color: typeof red) =>

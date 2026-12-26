@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { tint } from '../src/relief.js'
 import { checkRoute } from './route-pixels.mjs'
 
 const browser = await chromium.launch({
@@ -20,7 +21,7 @@ try {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 512
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = 'rgb(128,0,0)'
+    ctx.fillStyle = 'rgb(128,70,0)'
     ctx.fillRect(0, 0, 512, 512)
     return canvas.toDataURL().split(',')[1]
   })
@@ -46,6 +47,57 @@ try {
     await page.waitForSelector('[data-mode="' + mode + '"][aria-pressed="true"]')
   }
 
+  await switchMode('gsi')
+  await checkRoute(page, 'two-colour GSI')
+  // An empty vector tile leaves the pale style background. Compare a uniform
+  // patch at 0% and 100% with the product of the background and the 70m tint.
+  async function patch() {
+    const b = await page.locator('#map').boundingBox()
+    const png = await page.screenshot({
+      clip: {
+        x: Math.round(b.x + b.width * 0.5),
+        y: Math.round(b.y + b.height * 0.7),
+        width: 24,
+        height: 24,
+      },
+    })
+    return page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' })
+      )
+      const ctx = new OffscreenCanvas(24, 24).getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      const pixels = ctx.getImageData(0, 0, 24, 24).data
+      return [0, 1, 2].map((c) => pixels.filter((_, i) => i % 4 === c).sort()[288])
+    }, png.toString('base64'))
+  }
+  async function checkOpacity(percent, expected) {
+    await page.locator('#opacity').fill(String(percent))
+    assert.equal(await page.locator('#opacity-value').innerText(), percent + '%')
+    // Headless software rendering may take multiple frames to present a tile.
+    const deadline = Date.now() + 12000
+    let rgb
+    do {
+      rgb = await patch()
+      if (rgb.every((channel, i) => Math.abs(channel - expected[i]) < 10)) return rgb
+      await page.waitForTimeout(200)
+    } while (Date.now() < deadline)
+    assert.fail('Opacity ' + percent + '%, RGB ' + rgb + ' expected ' + expected)
+  }
+  // pale.json background at 4 <= zoom < 8 on an empty vector tile.
+  const plain = await checkOpacity(0, [205, 220, 240])
+  const color = new Uint8ClampedArray(3)
+  tint(color, 0, 70, 0, 0)
+  const expected = plain.map((channel, i) => Math.round((channel * color[i]) / 255))
+  const shaded = await checkOpacity(100, expected)
+  console.log('GSI background, multiplied and expected RGB', plain, shaded, expected)
+  await page.locator('#opacity').fill('85')
+
+  await page.click('#line-style')
+  await checkRoute(page, 'red GSI', false)
+  await switchMode('3d')
+  await checkRoute(page, 'red 3d', false)
   // Each directed transition between the four modes, including all exits from GSI.
   for (const mode of [
     'gsi',
@@ -62,13 +114,15 @@ try {
     '3d',
   ]) {
     await switchMode(mode)
-    await checkRoute(page, mode)
+    await checkRoute(page, mode, false)
   }
   await page.evaluate(() => {
     for (const mode of ['gsi', 'cut', 'gsi', 'top', 'gsi', '3d'])
       document.querySelector('[data-mode="' + mode + '"]').click()
   })
-  await checkRoute(page, 'rapid switches')
+  await checkRoute(page, 'rapid switches', false)
+  await page.click('#line-style')
+  assert.equal(await page.locator('#line-style').getAttribute('aria-pressed'), 'true')
   // Changing the factor must not mask reuse of an already finalized layer.
   await page.locator('#factor').fill('30')
   await checkRoute(page, '3d at 30x')

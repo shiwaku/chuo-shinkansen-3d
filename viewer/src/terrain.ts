@@ -78,7 +78,11 @@ function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows }: ReturnTyp
 }
 
 // Static geometry is shared with the GLB exporter. Exaggeration is a shader uniform.
-export function terrain(state: { cut: boolean; height: number }): CustomLayerInterface {
+export function terrain(state: {
+  cut: boolean
+  flat: boolean
+  height: number
+}): CustomLayerInterface {
   let shader: WebGLProgram, model: ReturnType<typeof upload> | undefined
   let moving: () => boolean, cut: boolean
   return {
@@ -102,7 +106,7 @@ export function terrain(state: { cut: boolean; height: number }): CustomLayerInt
         false,
         defaultProjectionData.mainMatrix
       )
-      gl.uniform1f(gl.getUniformLocation(shader, 'height'), state.height)
+      gl.uniform1f(gl.getUniformLocation(shader, 'height'), state.flat ? 0 : state.height)
       gl.disable(gl.CULL_FACE)
       gl.enable(gl.DEPTH_TEST)
       gl.depthMask(true)

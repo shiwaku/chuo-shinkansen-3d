@@ -28,6 +28,8 @@ jobs:
           cache-dependency-path: viewer/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Install Japanese fonts for rendering checks
+        run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk
       - run: npm test
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[deploy] ')))

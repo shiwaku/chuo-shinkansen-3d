@@ -1,0 +1,116 @@
+import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl'
+import { surface, indices } from './mesh.js'
+
+const vertex = `#version 300 es
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 color;
+uniform mat4 matrix;
+uniform float height;
+out vec3 rgb;
+void main(){
+  float z = point.z < 0.0 ? point.z : point.z * height;
+  gl_Position = matrix * vec4(point.xy, z, 1.);
+  rgb = color;
+}`
+const fragment = `#version 300 es
+precision mediump float;
+in vec3 rgb;
+out vec4 pixel;
+void main(){pixel=vec4(rgb, 1.);}`
+
+function program(gl: WebGL2RenderingContext) {
+  const result = gl.createProgram()!
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
+  ] as const) {
+    const shader = gl.createShader(type)!
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader)!)
+    gl.attachShader(result, shader)
+    gl.deleteShader(shader)
+  }
+  gl.linkProgram(result)
+  if (!gl.getProgramParameter(result, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(result)!)
+  return result
+}
+
+function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows }: ReturnType<typeof surface>) {
+  const vao = gl.createVertexArray()
+  gl.bindVertexArray(vao)
+  const points = new Float32Array(3 * X.length)
+  for (let i = 0; i < X.length; i++) {
+    const p = MercatorCoordinate.fromLngLat(
+      [138.31 + X[i] / 90.87, 35.37 - Y[i] / 110.95],
+      Z[i] * 1000
+    )
+    points[3 * i] = p.x
+    points[3 * i + 1] = p.y
+    points[3 * i + 2] = p.z
+  }
+  const preview = indices(rows, 4)
+  const sizes = [F.length, preview.length]
+  const buffers = [points, RGB, F, preview].map((data, i) => {
+    const buffer = gl.createBuffer()
+    const target = i >= 2 ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER
+    gl.bindBuffer(target, buffer)
+    gl.bufferData(target, data, gl.STATIC_DRAW)
+    if (i < 2) {
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i, 3, i ? gl.UNSIGNED_BYTE : gl.FLOAT, !!i, 0, 0)
+    }
+    return buffer
+  })
+  gl.bindVertexArray(null)
+  return {
+    draw(fast: boolean) {
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[2 + Number(fast)])
+      gl.drawElements(gl.TRIANGLES, sizes[Number(fast)], gl.UNSIGNED_INT, 0)
+      gl.bindVertexArray(null)
+    },
+    remove() {
+      gl.deleteVertexArray(vao)
+      for (const b of buffers) gl.deleteBuffer(b)
+    },
+  }
+}
+
+// Static geometry is shared with the GLB exporter. Exaggeration is a shader uniform.
+export function terrain(state: { cut: boolean; height: number }): CustomLayerInterface {
+  let shader: WebGLProgram, model: ReturnType<typeof upload> | undefined
+  let moving: () => boolean, cut: boolean
+  return {
+    id: 'terrain',
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(map, gl) {
+      if (!(gl instanceof WebGL2RenderingContext)) throw Error('WebGL 2 が必要です')
+      shader = program(gl)
+      moving = () => map.isMoving()
+    },
+    render(gl, { defaultProjectionData }) {
+      if (!model || cut !== state.cut) {
+        model?.remove()
+        cut = state.cut
+        model = upload(gl, surface(cut))
+      }
+      gl.useProgram(shader)
+      gl.uniformMatrix4fv(
+        gl.getUniformLocation(shader, 'matrix'),
+        false,
+        defaultProjectionData.mainMatrix
+      )
+      gl.uniform1f(gl.getUniformLocation(shader, 'height'), state.height)
+      gl.disable(gl.CULL_FACE)
+      gl.enable(gl.DEPTH_TEST)
+      gl.depthMask(true)
+      model.draw(moving())
+    },
+    onRemove(_, gl) {
+      model?.remove()
+      gl.deleteProgram(shader)
+    },
+  }
+}

@@ -1,0 +1,16 @@
+# Original local materials and generated downloads
+/*.html
+/*.glb
+/*.zip
+/data/*
+!/data/model.json
+!/data/terrain.json
+/viewer/dist-local/
+node_modules/
+dist/
+.env*
+.venv/
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db

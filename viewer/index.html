@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>リニア中央新幹線 | 3D地形図</title>
+    <meta
+      name="description"
+      content="品川から名古屋までの6駅と山岳地形を、3D地図と縦断面図でたどる非公式の模式図です。"
+    />
+  </head>
+  <body>
+    <header>
+      <svg class="logo" viewBox="0 0 42 42" aria-hidden="true">
+        <rect width="42" height="42" rx="11" fill="#106760" />
+        <path
+          fill="white"
+          d="M5 26Q11 22 19 16T37 11V25L9 29Q3 29 5 26M16 21L31 18V15Q24 15 16 21"
+          fill-rule="evenodd"
+        />
+        <path d="M8 33L36 29" stroke="#86ebd3" stroke-width="2" />
+      </svg>
+      <div>
+        <h1>リニア中央新幹線<span>3D地形図</span></h1>
+        <small>品川 → 名古屋　285.6 km</small>
+      </div>
+      <div class="spacer"></div>
+      <button id="theme" title="配色を切り替える" aria-label="配色を切り替える">◐</button>
+      <button id="info">データと出典</button>
+      <button id="save" class="primary">
+        <svg viewBox="0 0 24 24"><path d="M12 3V16M7 11L12 16L17 11M4 16V21H20V16" /></svg>保存
+      </button>
+    </header>
+    <main>
+      <div id="map" aria-label="中央新幹線の3D地形図"></div>
+      <div id="labels"></div>
+      <div id="tools" class="glass">
+        <div id="modes" role="group" aria-label="表示方法">
+          <button data-mode="3d" aria-pressed="true">立体</button>
+          <button data-mode="cut">断面</button>
+          <button data-mode="top">真上</button>
+          <button data-mode="gsi" title="最適化ベクトルタイルに陰影を乗算">淡色地図</button>
+        </div>
+        <label id="height"
+          >高さの強調<input id="factor" type="range" min="1" max="30" value="14" /><output id="mult"
+            >14倍</output
+          ></label
+        >
+        <label id="shade-control" hidden
+          >陰影乗算<input type="range" id="opacity" min="0" max="100" value="85" /><output
+            id="opacity-value"
+            >85%</output
+          ></label
+        >
+        <label id="photo" hidden><input type="checkbox" id="aerial" />空中写真</label>
+      </div>
+      <div id="views">
+        <button id="reset" class="glass">
+          <svg viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14" /></svg
+          >全体
+        </button>
+        <button id="detail" class="glass" title="選択地点を最大ズームで表示">最高解像度</button>
+        <button id="alps" class="glass">
+          <svg viewBox="0 0 24 24"><path d="M2 19L9 6L13 13L16 9L22 19ZM6 12H12" /></svg>南アルプス
+        </button>
+      </div>
+      <div id="dem-info" class="glass" hidden></div>
+      <div id="ramp" class="glass"><span>標高</span>0<i></i>3,500 m</div>
+      <div id="credit">
+        <a
+          id="gsi"
+          href="https://maps.gsi.go.jp/development/ichiran.html"
+          target="_blank"
+          rel="noopener"
+          hidden
+          >国土地理院</a
+        >
+        <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener"
+          >© Mapterhorn</a
+        >
+        · <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>
+      </div>
+      <div id="status" role="status">地形を読み込み中…</div>
+    </main>
+    <section id="panel">
+      <div id="summary">
+        <h2>縦断面図</h2>
+        <span id="edition"></span>
+        <div class="spacer"></div>
+        <div class="readings">
+          <button id="play" class="primary" aria-label="再生">▶</button>
+          <span>品川から <b id="distance"></b> km</span>
+          <span class="green">地表 <b id="ground"></b> m</span>
+          <span class="red">線路 <b id="rail"></b> m</span>
+        </div>
+      </div>
+      <canvas
+        id="plot"
+        tabindex="0"
+        role="slider"
+        aria-label="品川からの距離"
+        aria-valuemin="0"
+        aria-valuemax="285.6"
+      ></canvas>
+      <footer>
+        <span>駅・路線・縦断面図をクリックして地点を選択　｜　右ドラッグで回転・傾斜</span
+        ><span>非公式の模式図です。中間4駅は仮称、線形と標高は概算です。</span>
+      </footer>
+    </section>
+    <dialog id="about">
+      <form method="dialog">
+        <h2>データと出典</h2>
+        <button>閉じる ×</button>
+      </form>
+      <p id="source"></p>
+      <p>
+        赤い線は地下でも見えるように表示しています。断面では路線の南側を取り除きます。再生は距離に比例し、実際の運転速度とは異なります。地表と線路の差から実際のトンネル位置や深さは判定できません。
+      </p>
+      <p>
+        標高は
+        <a href="https://mapterhorn.com/attribution/">Mapterhorn Terrain と原典一覧</a>
+        を使用。「最高解像度」で選択地点をZ16に拡大します。未整備の地点では取得可能な親タイルを使用します。立体・断面・真上とGLBは各地点の最大ズームから約125
+        m間隔で抽出した格子です。縦断面の地表標高は各地点で取得できる最高ズーム（Z14〜16）から抽出しています。
+      </p>
+      <p class="notice"></p>
+      <p>
+        淡色地図では、<a href="https://maps.gsi.go.jp/development/ichiran.html"
+          >国土地理院の最適化ベクトルタイル・全国最新写真</a
+        >を利用します。標高は国土地理院の基盤地図情報（数値標高モデル）を含む Mapterhorn Terrain
+        を加工しています。
+      </p>
+      <details>
+        <summary>使用ライブラリのライセンス</summary>
+        <pre id="licenses"></pre>
+      </details>
+    </dialog>
+    <dialog id="downloads">
+      <form method="dialog">
+        <h2>データを保存</h2>
+        <button>閉じる ×</button>
+      </form>
+      <p id="export-info"></p>
+      <p>
+        GLB は表示中の高さ倍率を使用し、断面モードでは北側の地形を保存します。水平1単位は1
+        kmです。CSV と GeoJSON は強調前の値です。
+      </p>
+      <div class="buttons">
+        <button id="glb" class="primary">GLB</button><button id="csv">CSV</button
+        ><button id="geo">GeoJSON</button><button id="credits">出典情報</button>
+      </div>
+      <p class="notice"></p>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

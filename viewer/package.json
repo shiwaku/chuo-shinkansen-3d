@@ -1,0 +1,25 @@
+{
+  "name": "chuo-shinkansen-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-data.mjs && tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "preview": "vite preview",
+    "test": "node tests/smoke.mjs",
+    "build:local": "tsc --noEmit && vite build --mode localdata && node scripts/standalone.mjs --local"
+  },
+  "dependencies": {
+    "@deck.gl/core": "9.4.1",
+    "@deck.gl/layers": "9.4.1",
+    "@deck.gl/mapbox": "9.4.1",
+    "maplibre-gl": "6.18.0",
+    "pmtiles": "4.5.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3",
+    "vite": "8.3.4"
+  }
+}

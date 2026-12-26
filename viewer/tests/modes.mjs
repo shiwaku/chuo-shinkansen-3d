@@ -51,9 +51,7 @@ try {
   await checkRoute(page, 'two-colour GSI')
   // An empty vector tile leaves the pale style background. Compare a uniform
   // patch at 0% and 100% with the product of the background and the 70m tint.
-  async function patch(opacity) {
-    await page.locator('#opacity').fill(String(opacity))
-    await page.waitForTimeout(450)
+  async function patch() {
     const b = await page.locator('#map').boundingBox()
     const png = await page.screenshot({
       clip: {
@@ -74,13 +72,26 @@ try {
       return [0, 1, 2].map((c) => pixels.filter((_, i) => i % 4 === c).sort()[288])
     }, png.toString('base64'))
   }
-  const plain = await patch(0),
-    shaded = await patch(100)
+  async function checkOpacity(percent, expected) {
+    await page.locator('#opacity').fill(String(percent))
+    assert.equal(await page.locator('#opacity-value').innerText(), percent + '%')
+    // Headless software rendering may take multiple frames to present a tile.
+    const deadline = Date.now() + 12000
+    let rgb
+    do {
+      rgb = await patch()
+      if (rgb.every((channel, i) => Math.abs(channel - expected[i]) < 10)) return rgb
+      await page.waitForTimeout(200)
+    } while (Date.now() < deadline)
+    assert.fail('Opacity ' + percent + '%, RGB ' + rgb + ' expected ' + expected)
+  }
+  // pale.json background at 4 <= zoom < 8 on an empty vector tile.
+  const plain = await checkOpacity(0, [205, 220, 240])
   const color = new Uint8ClampedArray(3)
   tint(color, 0, 70, 0, 0)
   const expected = plain.map((channel, i) => Math.round((channel * color[i]) / 255))
+  const shaded = await checkOpacity(100, expected)
   console.log('GSI background, multiplied and expected RGB', plain, shaded, expected)
-  assert.ok(shaded.every((channel, i) => Math.abs(channel - expected[i]) < 10))
   await page.locator('#opacity').fill('85')
 
   await page.click('#line-style')

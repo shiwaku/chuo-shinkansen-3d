@@ -140,6 +140,7 @@ function setup(map: ml.Map) {
     paint: {
       'raster-layer-blend': 'multiply',
       'raster-opacity': 0.85,
+      'raster-opacity-transition': { duration: 0, delay: 0 },
       'raster-fade-duration': 0,
     },
   })

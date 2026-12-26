@@ -48,7 +48,7 @@
           ></label
         >
         <label id="shade-control" hidden
-          >陰影乗算<input type="range" id="opacity" min="0" max="100" value="85" /><output
+          >段彩乗算<input type="range" id="opacity" min="0" max="100" value="85" /><output
             id="opacity-value"
             >85%</output
           ></label
@@ -66,7 +66,7 @@
         </button>
       </div>
       <div id="dem-info" class="glass" hidden></div>
-      <div id="ramp" class="glass"><span>標高</span>0<i></i>3,500 m</div>
+      <div id="ramp" class="glass"><span>標高</span>0<i></i>3,776 m</div>
       <div id="credit">
         <a
           id="gsi"
@@ -87,6 +87,11 @@
       <div id="summary">
         <h2>縦断面図</h2>
         <span id="edition"></span>
+        <button id="line-style" aria-pressed="true" title="区間別の色分けと赤一色を切り替えます">
+          <span class="split-key"><i></i>地表以上<i></i>地表未満（概算）</span>
+          <span class="red-key"><i></i>赤一色</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4" /></svg>
+        </button>
         <div class="spacer"></div>
         <div class="readings">
           <button id="play" class="primary" aria-label="再生">▶</button>
@@ -115,7 +120,7 @@
       </form>
       <p id="source"></p>
       <p>
-        赤い線は地下でも見えるように表示しています。断面では路線の南側を取り除きます。再生は距離に比例し、実際の運転速度とは異なります。地表と線路の差から実際のトンネル位置や深さは判定できません。
+        路線は概算の線路標高が地表以上なら桃色、地表未満なら青色です。縦断面図の凡例で赤一色に切り替えられます。断面では路線の南側を取り除きます。再生は距離に比例し、実際の運転速度とは異なります。地表と線路の差から実際のトンネル位置や深さは判定できません。
       </p>
       <p>
         標高は
@@ -125,7 +130,8 @@
       </p>
       <p class="notice"></p>
       <p>
-        淡色地図では、<a href="https://maps.gsi.go.jp/development/ichiran.html"
+        淡色地図では標高ごとの段彩に北西からの陰影を加え、最適化ベクトルタイルに乗算しています。背景には、<a
+          href="https://maps.gsi.go.jp/development/ichiran.html"
           >国土地理院の最適化ベクトルタイル・全国最新写真</a
         >を利用します。標高は国土地理院の基盤地図情報（数値標高モデル）を含む Mapterhorn Terrain
         を加工しています。

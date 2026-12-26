@@ -20,7 +20,7 @@ try {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 512
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = 'rgb(128,0,0)'
+    ctx.fillStyle = 'rgb(128,70,0)'
     ctx.fillRect(0, 0, 512, 512)
     return canvas.toDataURL().split(',')[1]
   })
@@ -46,6 +46,12 @@ try {
     await page.waitForSelector('[data-mode="' + mode + '"][aria-pressed="true"]')
   }
 
+  await switchMode('gsi')
+  await checkRoute(page, 'two-colour GSI')
+  await page.click('#line-style')
+  await checkRoute(page, 'red GSI', false)
+  await switchMode('3d')
+  await checkRoute(page, 'red 3d', false)
   // Each directed transition between the four modes, including all exits from GSI.
   for (const mode of [
     'gsi',
@@ -62,13 +68,15 @@ try {
     '3d',
   ]) {
     await switchMode(mode)
-    await checkRoute(page, mode)
+    await checkRoute(page, mode, false)
   }
   await page.evaluate(() => {
     for (const mode of ['gsi', 'cut', 'gsi', 'top', 'gsi', '3d'])
       document.querySelector('[data-mode="' + mode + '"]').click()
   })
-  await checkRoute(page, 'rapid switches')
+  await checkRoute(page, 'rapid switches', false)
+  await page.click('#line-style')
+  assert.equal(await page.locator('#line-style').getAttribute('aria-pressed'), 'true')
   // Changing the factor must not mask reuse of an already finalized layer.
   await page.locator('#factor').fill('30')
   await checkRoute(page, '3d at 30x')

@@ -1,4 +1,6 @@
-import { centerLevel, focusPoint, maximum, showBasemap } from './basemap'
+import { placeNames, overlaps } from './places'
+import { elevationGradient } from './relief.js'
+import { paintRail, centerLevel, focusPoint, maximum, showBasemap } from './basemap'
 import model from '#model'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -16,6 +18,8 @@ function hashMode() {
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
 const state = { cut: false, height: 14 }
+let split = true
+el('ramp').querySelector('i')!.style.backgroundImage = elevationGradient
 const start = local ? 148.4 : 144.6
 let km = start,
   mode: string = hashMode(),
@@ -41,7 +45,14 @@ try {
 if (import.meta.env.DEV) {
   el('licenses').textContent = '配布ビルドには使用ライブラリのライセンスが含まれます。'
 }
-const chart = profile(el('plot') as HTMLCanvasElement, seek)
+const chart = profile(el('plot') as HTMLCanvasElement, seek, () => split)
+el('line-style').onclick = () => {
+  split = !split
+  el('line-style').setAttribute('aria-pressed', String(split))
+  if (isOnlineMap() && map.getLayer('track')) paintRail(map, split)
+  chart.resize()
+  display(km)
+}
 el('theme').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark')
   try {
@@ -94,6 +105,7 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
 
+const layoutPlaces = placeNames(el('labels'))
 const labels = stations.map(({ name, km }, i) => {
   const node = document.createElement('button')
   node.textContent = name + '駅'
@@ -124,6 +136,8 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 function layoutLabels() {
   const view = viewport()
   const small = view.width < 680
+  const vertical = view.width >= 840 && view.height >= 355
+  el('labels').classList.toggle('vertical', vertical)
   // Keep the whole label clickable, including on short landscape displays.
   const origin = mapEl.getBoundingClientRect()
   const blockers = document.querySelectorAll<HTMLElement>(
@@ -148,8 +162,12 @@ function layoutLabels() {
     const centered = Math.max(3, Math.min(x - w / 2, view.width - w - 3))
     const preferred =
       (small ? 18 : 34) + ([3, 4].includes(i) && !isOnlineMap() ? (small ? 14 : 26) : 0)
-    const gaps = [preferred, 12, 6, preferred + h + 4, preferred + 2 * (h + 4)]
-    const offsets = gaps.flatMap((gap) => [-gap - h - 5, gap + 5])
+    const gaps = vertical
+      ? [5, 15, h + 8]
+      : [preferred, 12, 6, preferred + h + 4, preferred + 2 * (h + 4)]
+    const offsets = gaps.flatMap((gap) =>
+      vertical ? [gap + 5, -gap - h - 5] : [-gap - h - 5, gap + 5]
+    )
     const candidates = [centered, x - w + 5, x - 5].flatMap((left) =>
       offsets.map((offset) => ({ left, offset, top: y + offset }))
     )
@@ -159,10 +177,7 @@ function layoutLabels() {
         left + w <= view.width - 3 &&
         top >= 3 &&
         top + h <= view.height - 3 &&
-        !boxes.some(
-          (b) =>
-            left < b.x + b.w + 3 && left + w + 3 > b.x && top < b.y + b.h + 3 && top + h + 3 > b.y
-        )
+        !overlaps(boxes, left, top, w, h)
       )
     })
     if (!placement) {
@@ -177,6 +192,13 @@ function layoutLabels() {
     node.style.setProperty('--stem', (offset > 0 ? offset - 5 : -offset - h - 5) + 'px')
     node.style.setProperty('--anchor', x - left + 'px')
   }
+  if (!isOnlineMap()) {
+    for (let i = 0; i < route.length; i += 12) {
+      const [x, y] = screen(view, route[i])
+      boxes.push({ x: x - 6, y: y - 4, w: 12, h: 8 })
+    }
+  }
+  layoutPlaces(view, boxes, factor(), mode)
 }
 
 function display(distance: number, follow = false) {
@@ -188,7 +210,7 @@ function display(distance: number, follow = false) {
   el('rail').textContent = r.toLocaleString('ja-JP')
   stations.forEach((s, i) => labels[i].classList.toggle('selected', d === s.km))
   if (isOnlineMap()) focusPoint(map, point)
-  else railway?.draw(point, factor())
+  else railway?.draw(point, factor(), split)
   const z = model.ground_zoom?.[route.indexOf(point)]
   el('ground').title = z ? 'Mapterhorn Z' + z : 'Mapterhorn'
   chart.draw(point)
@@ -271,6 +293,7 @@ function setMode(next: string, resetView = true) {
   el('photo').hidden = !online
   el('gsi').hidden = !online
   el('ramp').hidden = online
+  el('map').closest('main')!.classList.toggle('basemap', online)
   map.setMaxZoom(online ? 18 : 11)
   if (online && map.getLayer('terrain')) map.removeLayer('terrain')
   // Only MapLibre draws the route on the DEM. Detach Deck before enabling
@@ -282,6 +305,7 @@ function setMode(next: string, resetView = true) {
   el('shade-control').hidden = !online
   el('dem-info').hidden = !online
   showBasemap(map, online, (el('aerial') as HTMLInputElement).checked)
+  if (online) paintRail(map, split)
   if (!online && !railway) {
     railway = createOverlay()
     map.addControl(railway.overlay)

@@ -1,10 +1,14 @@
-import { atKm, route, stations, lengthKm, type Sample } from './route'
+import { atKm, route, sections, railColors, stations, lengthKm, type Sample } from './route'
 
-export function profile(canvas: HTMLCanvasElement, select: (km: number) => void) {
+export function profile(
+  canvas: HTMLCanvasElement,
+  select: (km: number) => void,
+  split: () => boolean
+) {
   const ctx = canvas.getContext('2d')!
   const base = document.createElement('canvas')
   let x0: number, x1: number, h: number, w: number, current: Sample
-  const x = (km: number) => x0 + (km / lengthKm) * (x1 - x0)
+  const x = (km: number) => x1 - (km / lengthKm) * (x1 - x0)
   const y = (m: number) => h - 32 - (m / 3200) * (h - 45)
 
   function resize() {
@@ -21,6 +25,12 @@ export function profile(canvas: HTMLCanvasElement, select: (km: number) => void)
     ctx.scale(ratio, ratio)
     c.font = (small ? 10 : 12) + 'px "Yu Gothic UI",sans-serif'
     c.textBaseline = 'middle'
+    const dark = document.documentElement.classList.contains('dark')
+    for (let i = 0; i < stations.length - 1; i++) {
+      const start = x(stations[i + 1].km)
+      c.fillStyle = dark ? (i % 2 ? '#223849' : '#203240') : i % 2 ? '#dce6f2' : '#eff2f9'
+      c.fillRect(start, 0, x(stations[i].km) - start, h - 24)
+    }
     c.fillStyle = getComputedStyle(canvas).getPropertyValue('--muted')
     c.textAlign = 'right'
     c.strokeStyle = '#889ca745'
@@ -37,13 +47,16 @@ export function profile(canvas: HTMLCanvasElement, select: (km: number) => void)
       ground.lineTo(x(km), y(g))
       rail.lineTo(x(km), y(r))
     }
-    c.strokeStyle = '#35897f'
+    c.strokeStyle = '#85683a'
     c.stroke(ground)
-    ground.lineTo(x1, y(0))
     ground.lineTo(x0, y(0))
-    const gradient = c.createLinearGradient(0, 0, 0, y(0))
-    gradient.addColorStop(0, '#33867c')
-    gradient.addColorStop(1, '#d3e9db')
+    ground.lineTo(x1, y(0))
+    const gradient = c.createLinearGradient(0, y(0), 0, y(3200))
+    gradient.addColorStop(0, '#79b443')
+    gradient.addColorStop(0.25, '#afbd65')
+    gradient.addColorStop(0.57, '#ccaa50')
+    gradient.addColorStop(0.84, '#b37733')
+    gradient.addColorStop(1, '#f8eac2')
     c.fillStyle = gradient
     c.fill(ground)
     c.textAlign = 'center'
@@ -55,15 +68,25 @@ export function profile(canvas: HTMLCanvasElement, select: (km: number) => void)
       c.moveTo(x(km), 9)
       c.lineTo(x(km), h - 24)
       c.stroke()
-      c.fillText(name, x(km), h - 10)
+      c.fillText(name + (small ? '' : '駅'), x(km), h - 10)
     }
     c.setLineDash([])
     c.lineWidth = 4
     c.strokeStyle = 'white'
     c.stroke(rail)
     c.lineWidth = 2.4
-    c.strokeStyle = '#df304e'
+    c.lineCap = 'round'
+    c.strokeStyle = split() ? railColors.below : railColors.red
     c.stroke(rail)
+    if (split()) {
+      c.strokeStyle = railColors.above
+      for (const s of sections) {
+        if (s.below) continue
+        c.beginPath()
+        for (const [km, , , m] of s.points) c.lineTo(x(km), y(m))
+        c.stroke()
+      }
+    }
     if (current) draw(current)
   }
 
@@ -93,7 +116,7 @@ export function profile(canvas: HTMLCanvasElement, select: (km: number) => void)
   function scrub(e: PointerEvent) {
     const px = e.clientX - canvas.getBoundingClientRect().left
     const station = stations.find((s) => Math.abs(x(s.km) - px) < 5)
-    select(station?.km ?? atKm(((px - x0) / (x1 - x0)) * lengthKm)[0])
+    select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0])
   }
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
@@ -106,8 +129,8 @@ export function profile(canvas: HTMLCanvasElement, select: (km: number) => void)
     const keys: Record<string, number> = {
       Home: 0,
       End: lengthKm,
-      ArrowLeft: current[0] - 1,
-      ArrowRight: current[0] + 1,
+      ArrowLeft: current[0] + 1,
+      ArrowRight: current[0] - 1,
     }
     if (Object.hasOwn(keys, e.key)) {
       e.preventDefault()

@@ -272,15 +272,6 @@ input {
 #ramp i {
   width: 105px;
   height: 9px;
-  background: linear-gradient(
-    90deg,
-    #a9ca8d,
-    #40856f 19%,
-    #377160 30%,
-    #a59d76 52%,
-    #b6aea4 75%,
-    #fffffc
-  );
   border: 1px solid #15324624;
   border-radius: 3px;
 }
@@ -592,5 +583,212 @@ pre {
   }
   #tools label {
     padding-block: 3px;
+  }
+}
+/* Map lettering stays upright while geographic anchors follow the camera. */
+.place {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1.15;
+  font-size: clamp(12px, 1.05vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #50465b;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #ffffffb8;
+  text-shadow: 0 1px 4px #ffffff9e;
+}
+.place.bay {
+  color: #15557f;
+  font-size: clamp(11px, 0.92vw, 15px);
+  -webkit-text-stroke: 2px #cdf4ffb5;
+}
+.place.range,
+.place.peak,
+.vertical .station:not(:hover, :focus-visible, .selected) {
+  color: white;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2.6px #322713c9;
+  text-shadow: 0 1px 3px #20180f;
+}
+.place.range {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.28em;
+  font-size: clamp(12px, 1.1vw, 17px);
+}
+.place.peak {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.place.peak:before {
+  content: '▲ ';
+  font-size: 9px;
+}
+.vertical .station {
+  writing-mode: vertical-rl;
+  font-size: clamp(12px, 1vw, 15px);
+  letter-spacing: 0.09em;
+  line-height: 1.15;
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-weight: 700;
+}
+.vertical .station:not(:hover, :focus-visible, .selected) {
+  box-shadow: none;
+  background: transparent;
+}
+.vertical .station:is(:hover, :focus-visible) {
+  background: #173e55;
+  color: white;
+}
+.vertical .station:after {
+  width: 1px;
+  background: #4b4032;
+}
+.basemap #labels.vertical .station:not(:hover, :focus-visible, .selected) {
+  color: #132d4a;
+  -webkit-text-stroke: 3px white;
+  text-shadow: none;
+}
+#map {
+  isolation: isolate;
+}
+#labels {
+  z-index: 1;
+}
+#tools,
+#views,
+#ramp,
+#dem-info,
+#credit,
+#status {
+  z-index: 2;
+}
+#status {
+  z-index: 3;
+}
+#ramp {
+  bottom: 45px;
+}
+#ramp i {
+  background: none;
+}
+#panel {
+  background: linear-gradient(180deg, var(--bg), var(--haze));
+}
+.green:before {
+  background: linear-gradient(90deg, #7eb34e, #c9944c);
+}
+#plot {
+  margin-top: 5px;
+  border-radius: 4px;
+}
+#summary {
+  gap: 9px;
+}
+#line-style {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  padding: 5px 8px;
+  gap: 4px;
+}
+#line-style:hover {
+  background: var(--tint);
+}
+#line-style span {
+  display: flex;
+  align-items: center;
+}
+#line-style i {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  background: #de267b;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+#line-style i + i {
+  margin-left: 12px;
+  background: #1156ae;
+}
+#line-style .red-key i {
+  background: #df304e;
+}
+#line-style[aria-pressed='true'] .red-key,
+#line-style[aria-pressed='false'] .split-key {
+  display: none;
+}
+#line-style svg {
+  width: 14px;
+  color: var(--muted);
+}
+#summary:has(#line-style[aria-pressed='true']) .red:before {
+  background: linear-gradient(90deg, #de267b 50%, #1156ae 50%);
+}
+@media (max-width: 1050px) {
+  #summary {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #summary .spacer {
+    display: none;
+  }
+  .readings {
+    margin-left: auto;
+    gap: 9px;
+  }
+  #line-style {
+    font-size: 11px;
+  }
+}
+@media (max-width: 920px) and (min-width: 681px) {
+  #summary {
+    justify-content: space-between;
+  }
+  .readings {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 680px) {
+  #line-style {
+    font-size: 10px;
+    padding: 4px;
+    margin-left: auto;
+  }
+  #line-style i {
+    width: 10px;
+    margin-right: 2px;
+  }
+  #line-style i + i {
+    margin-left: 4px;
+  }
+  #line-style svg {
+    width: 12px;
+  }
+  #edition {
+    font-size: 10px;
+    padding: 3px 4px;
+  }
+  .readings {
+    gap: 3px;
+  }
+  #plot {
+    margin-top: 1px;
+  }
+}
+@media (max-width: 380px) {
+  #summary {
+    gap: 3px;
+  }
+  #line-style svg {
+    display: none;
+  }
+  #line-style {
+    letter-spacing: -0.04em;
   }
 }

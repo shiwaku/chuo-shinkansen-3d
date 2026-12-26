@@ -1,8 +1,9 @@
+import { tint, water } from './relief.js'
 import * as ml from 'maplibre-gl'
 import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import { Protocol } from 'pmtiles'
 import pale from './pale.json'
-import { route, stations, type Sample } from './route'
+import { sections, railColors, route, stations, type Sample } from './route'
 
 export const archives = document.documentElement.dataset.archives === 'true'
 export const maximum = 16
@@ -36,7 +37,7 @@ function load(z: number, x: number, y: number): Promise<Tile> {
 }
 
 // Differentiate *decoded heights*, never blend the raw RGB encoding into a map.
-function shade(ctx: CanvasRenderingContext2D, z: number, tileY: number) {
+function colorRelief(ctx: CanvasRenderingContext2D, z: number, tileY: number) {
   const image = ctx.getImageData(0, 0, 512, 512)
   const px = image.data
   const heights = new Float32Array(512 * 512)
@@ -53,12 +54,8 @@ function shade(ctx: CanvasRenderingContext2D, z: number, tileY: number) {
       down = Math.min(511 - row, 2)
     const dx = (heights[i + right] - heights[i - left]) / ((right + left) * spacing)
     const dy = (heights[i + 512 * down] - heights[i - 512 * up]) / ((down + up) * spacing)
-    const light = (0.72 + 0.54 * dx + 0.44 * dy) / Math.sqrt(1 + dx * dx + dy * dy)
-    const alt = Math.min(1, Math.max(0, heights[i] / 2500))
-    const value = Math.max(85, Math.min(255, 242 + 175 * (light - 0.72)))
-    px[i * 4] = value * (1 - 0.09 * alt)
-    px[i * 4 + 1] = value * (1 - 0.015 * alt)
-    px[i * 4 + 2] = value * (1 - 0.04 * alt)
+    if (heights[i] <= 0) water(px, i * 4, 10500)
+    else tint(px, i * 4, heights[i], dx, dy)
   }
   ctx.putImageData(image, 0, 0)
 }
@@ -87,7 +84,7 @@ ml.addProtocol('chuo', async ({ url }, controller) => {
     512
   )
   bitmap.close()
-  if (kind === 'shade') shade(ctx, +z, +y)
+  if (kind === 'shade') colorRelief(ctx, +z, +y)
   return { data: await createImageBitmap(canvas) }
 })
 
@@ -98,8 +95,7 @@ export async function centerLevel(map: ml.Map) {
   return tile.level
 }
 
-const labels = (layer: ml.LayerSpecification) =>
-  layer.type === 'symbol' && layer['source-layer'] === 'Anno'
+const labels = (layer: ml.LayerSpecification) => layer.type === 'symbol'
 const ids: string[] = []
 function setup(map: ml.Map) {
   const style = pale as unknown as ml.StyleSpecification
@@ -178,6 +174,13 @@ function setup(map: ml.Map) {
       },
     },
   })
+  map.addSource('above-rail', {
+    type: 'geojson',
+    data: {
+      type: 'MultiLineString',
+      coordinates: sections.filter((s) => !s.below).map((s) => s.points.map((p) => [p[1], p[2]])),
+    },
+  })
   map.addSource('stops', {
     type: 'geojson',
     data: {
@@ -205,6 +208,13 @@ function setup(map: ml.Map) {
       paint: { 'line-width': width, 'line-color': color },
     })
   }
+  add({
+    id: 'above',
+    type: 'line',
+    source: 'above-rail',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': railColors.above, 'line-width': 3.4 },
+  })
   for (const id of ['stops', 'focus']) {
     const focus = id === 'focus'
     add({
@@ -229,6 +239,11 @@ export function showBasemap(map: ml.Map, show: boolean, photo: boolean) {
   for (const id of ids) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none')
   map.setLayoutProperty('photo', 'visibility', show && photo ? 'visible' : 'none')
   map.setTerrain(show ? { source: 'dem', exaggeration: 1 } : null)
+}
+
+export function paintRail(map: ml.Map, split: boolean) {
+  map.setPaintProperty('track', 'line-color', split ? railColors.below : railColors.red)
+  map.setLayoutProperty('above', 'visibility', split ? 'visible' : 'none')
 }
 
 export function focusPoint(map: ml.Map, p: Sample) {

@@ -1,4 +1,5 @@
 // Shared terrain and north-side cut for the map and GLB export.
+import { coastDistance, tint, water } from './relief.js'
 import data from '#model'
 import grid from '../../data/terrain.json'
 
@@ -34,48 +35,29 @@ function along(d) {
   }
   return Math.abs(coords[lo][4] - d) < Math.abs(coords[hi][4] - d) ? coords[lo] : coords[hi]
 }
-let ramp = [
-  [0, 169, 202, 141],
-  [80, 137, 186, 127],
-  [280, 98, 162, 119],
-  [600, 64, 133, 111],
-  [1000, 55, 113, 96],
-  [1450, 103, 130, 99],
-  [1800, 165, 157, 118],
-  [2200, 184, 164, 138],
-  [2600, 182, 174, 164],
-  [3000, 228, 228, 218],
-  [3500, 255, 255, 252],
-]
-const palette = Array.from({ length: 4001 }, (_, h) => {
-  let i = 0
-  while (i < ramp.length - 2 && h > ramp[i + 1][0]) i++
-  let a = ramp[i],
-    b = ramp[i + 1]
-  return [1, 2, 3].map((k) => lerp(a[k], b[k], clamp((h - a[0]) / (b[0] - a[0]), 0, 1)))
-})
+export function terrainHeight(lng, lat) {
+  const i = Math.round(((lng - 138.31) * 90.87 + 148) / step)
+  const j = Math.round(((35.37 - lat) * 110.95 + 62) / step)
+  return i >= 0 && i < W && j >= 0 && j < H ? Math.max(0, dem[j * W + i]) : 0
+}
 
 const colors = new Uint8ClampedArray(W * H * 3)
-for (let j = 0; j < H; j++) {
-  for (let i = 0; i < W; i++) {
-    const n = i + W * j,
-      h = dem[n]
-    if (h <= 0) {
-      colors[3 * n] = 92
-      colors[3 * n + 1] = 174
-      colors[3 * n + 2] = 201
-      continue
+function colorGrid() {
+  const distance = coastDistance(dem, W)
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const n = i + W * j,
+        h = dem[n]
+      if (h <= 0) water(colors, n * 3, distance[n] * spacingM)
+      else {
+        const dx = (dem[n + (i < W - 1 ? 1 : 0)] - dem[n - (i ? 1 : 0)]) / spacingM
+        const dy = (dem[n + (j < H - 1 ? W : 0)] - dem[n - (j ? W : 0)]) / spacingM
+        tint(colors, n * 3, h, dx, dy)
+      }
     }
-    // Gradients use the actual grid pitch. A little extra contrast brings out ridges.
-    const dx = (dem[n + (i < W - 1 ? 1 : 0)] - dem[n - (i ? 1 : 0)]) / spacingM
-    const dy = (dem[n + (j < H - 1 ? W : 0)] - dem[n - (j ? W : 0)]) / spacingM
-    const shade = 0.48 + (0.72 * (0.79 + 0.5 * dx + 0.36 * dy)) / Math.sqrt(1 + dx * dx + dy * dy)
-    const c = palette[h]
-    colors[n * 3] = c[0] * shade
-    colors[n * 3 + 1] = c[1] * shade + 4
-    colors[n * 3 + 2] = c[2] * shade + 7
   }
 }
+colorGrid()
 
 // Keep all perimeter walls during camera movement, reducing only the top grid.
 function indices(rows, stride = 1) {

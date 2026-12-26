@@ -1,4 +1,5 @@
 // Integration test for scripts/serve.py with the local Japanese PMTiles.
+import { checkRoute } from './route-pixels.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -41,6 +42,7 @@ try {
   await settle()
   assert.ok(paths.some((p) => p.startsWith('/tiles/vector/')))
   await page.screenshot({ path: 'test-results/archives.png' })
+  await checkRoute(page, 'real tiles')
   const image = () => page.locator('.maplibregl-canvas').screenshot()
   await page.locator('#opacity').fill('0')
   await settle()
@@ -100,6 +102,7 @@ try {
   await page.click('[data-mode=cut]')
   await settle()
   assert.equal(await page.locator('.station:visible').count(), 6)
+  await checkRoute(page, 'real tiles to cut')
   await page.click('[data-mode=gsi]')
   await settle()
   await page.click('#detail')

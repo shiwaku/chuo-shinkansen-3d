@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import { checkRoute } from './route-pixels.mjs'
+
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'chrome',
+  args: ['--enable-unsafe-swiftshader'],
+})
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+try {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 780 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text().slice(0, 240))
+  })
+  // Isolate the WebGL/GeoJSON lifecycle from third-party tile availability.
+  const flat = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 512
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'rgb(128,0,0)'
+    ctx.fillRect(0, 0, 512, 512)
+    return canvas.toDataURL().split(',')[1]
+  })
+  const url = server.resolvedUrls.local[0]
+  await page.route(url, async (r) => {
+    const res = await r.fetch()
+    await r.fulfill({
+      response: res,
+      body: (await res.text()).replace('<html ', '<html data-archives="true" '),
+    })
+  })
+  await page.route('**/tiles/dem/**', (r) =>
+    r.fulfill({ contentType: 'image/png', body: Buffer.from(flat, 'base64') })
+  )
+  await page.route('**/tiles/vector/**', (r) =>
+    r.fulfill({ contentType: 'application/x-protobuf', body: Buffer.alloc(0) })
+  )
+  await page.goto(url)
+  await page.waitForSelector('[data-mode=gsi][aria-pressed="false"]')
+  await checkRoute(page, 'initial')
+  // Each directed transition between the four modes, including all exits from GSI.
+  for (const mode of [
+    'gsi',
+    '3d',
+    'cut',
+    'gsi',
+    'cut',
+    'top',
+    'gsi',
+    'top',
+    'cut',
+    '3d',
+    'top',
+    '3d',
+  ]) {
+    await page.click('[data-mode="' + mode + '"]')
+    await page.waitForSelector('[data-mode="' + mode + '"][aria-pressed="true"]')
+    await checkRoute(page, mode)
+  }
+  await page.evaluate(() => {
+    for (const mode of ['gsi', 'cut', 'gsi', 'top', 'gsi', '3d'])
+      document.querySelector('[data-mode="' + mode + '"]').click()
+  })
+  await checkRoute(page, 'rapid switches')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}

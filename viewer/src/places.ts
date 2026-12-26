@@ -11,7 +11,7 @@ export function overlaps(boxes: Box[], x: number, y: number, w: number, h: numbe
 // Approximate label anchors, not boundaries. Prefer the relief before minor labels.
 const places: [string, number, number, 'range' | 'peak' | 'pref' | 'bay'][] = [
   ['富士山', 138.73, 35.3666, 'peak'],
-  ['南アルプス', 138.17, 35.64, 'range'],
+  ['南アルプス', 138.11, 35.64, 'range'],
   ['中央アルプス', 137.79, 35.71, 'range'],
   ['駿河湾', 138.58, 34.98, 'bay'],
   ['相模湾', 139.38, 35.12, 'bay'],
@@ -19,7 +19,7 @@ const places: [string, number, number, 'range' | 'peak' | 'pref' | 'bay'][] = [
   ['伊勢湾', 136.78, 34.91, 'bay'],
   ['愛知県', 137.24, 35.01, 'pref'],
   ['静岡県', 138.08, 35.01, 'pref'],
-  ['神奈川県', 139.34, 35.37, 'pref'],
+  ['神奈川県', 139.12, 35.34, 'pref'],
   ['岐阜県', 137.08, 35.56, 'pref'],
   ['山梨県', 138.62, 35.76, 'pref'],
   ['東京都', 139.55, 35.75, 'pref'],

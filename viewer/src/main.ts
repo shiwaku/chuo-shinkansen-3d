@@ -17,7 +17,7 @@ function hashMode() {
   const value = new URLSearchParams(location.hash.slice(1)).get('mode')
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
-const state = { cut: false, height: 14 }
+const state = { cut: false, flat: false, height: 14 }
 let split = true
 el('ramp').querySelector('i')!.style.backgroundImage = elevationGradient
 const start = local ? 148.4 : 144.6
@@ -28,7 +28,7 @@ let km = start,
 let frame = 0,
   last = 0
 const isOnlineMap = () => mode === 'gsi'
-const factor = () => (isOnlineMap() ? 0 : state.height)
+const factor = () => (isOnlineMap() || state.flat ? 0 : state.height)
 const mapEl = el('map')
 
 setupExports(state)
@@ -286,14 +286,14 @@ function overview() {
 function setMode(next: string, resetView = true) {
   mode = next
   state.cut = mode === 'cut'
+  state.flat = mode === 'top'
   const online = isOnlineMap()
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === next))
   el('height').hidden = mode === 'top' || online
   el('photo').hidden = !online
   el('gsi').hidden = !online
-  el('ramp').hidden = online
-  el('map').closest('main')!.classList.toggle('basemap', online)
+  mapEl.parentElement!.classList.toggle('basemap', online)
   map.setMaxZoom(online ? 18 : 11)
   if (online && map.getLayer('terrain')) map.removeLayer('terrain')
   // Only MapLibre draws the route on the DEM. Detach Deck before enabling

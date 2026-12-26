@@ -44,15 +44,6 @@ async function save(id) {
 async function screenshot(name) {
   await page.waitForTimeout(450)
   await page.screenshot({ path: 'test-results/' + (local ? 'local-' : '') + name + '.png' })
-  if (
-    !local &&
-    process.env.GITHUB_EVENT_NAME === 'pull_request' &&
-    ['default', 'mobile', 'top'].includes(name)
-  ) {
-    const image = await page.screenshot({ type: 'jpeg', quality: 89 })
-    for (let i = 0; i < image.length; i += 4500)
-      console.log('PREVIEW_' + name + ' ' + image.subarray(i, i + 4500).toString('base64'))
-  }
 }
 
 try {

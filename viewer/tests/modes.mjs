@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { tint } from '../src/relief.js'
 import { checkRoute } from './route-pixels.mjs'
 
 const browser = await chromium.launch({
@@ -48,6 +49,40 @@ try {
 
   await switchMode('gsi')
   await checkRoute(page, 'two-colour GSI')
+  // An empty vector tile leaves the pale style background. Compare a uniform
+  // patch at 0% and 100% with the product of the background and the 70m tint.
+  async function patch(opacity) {
+    await page.locator('#opacity').fill(String(opacity))
+    await page.waitForTimeout(450)
+    const b = await page.locator('#map').boundingBox()
+    const png = await page.screenshot({
+      clip: {
+        x: Math.round(b.x + b.width * 0.5),
+        y: Math.round(b.y + b.height * 0.7),
+        width: 24,
+        height: 24,
+      },
+    })
+    return page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' })
+      )
+      const ctx = new OffscreenCanvas(24, 24).getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      const pixels = ctx.getImageData(0, 0, 24, 24).data
+      return [0, 1, 2].map((c) => pixels.filter((_, i) => i % 4 === c).sort()[288])
+    }, png.toString('base64'))
+  }
+  const plain = await patch(0),
+    shaded = await patch(100)
+  const color = new Uint8ClampedArray(3)
+  tint(color, 0, 70, 0, 0)
+  const expected = plain.map((channel, i) => Math.round((channel * color[i]) / 255))
+  console.log('GSI background, multiplied and expected RGB', plain, shaded, expected)
+  assert.ok(shaded.every((channel, i) => Math.abs(channel - expected[i]) < 10))
+  await page.locator('#opacity').fill('85')
+
   await page.click('#line-style')
   await checkRoute(page, 'red GSI', false)
   await switchMode('3d')

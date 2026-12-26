@@ -671,8 +671,15 @@ pre {
 #ramp {
   bottom: 45px;
 }
-#ramp i {
-  background: none;
+.basemap #ramp {
+  left: auto;
+  right: 2.3%;
+  bottom: 48px;
+}
+@media (max-width: 1010px) {
+  .basemap #ramp {
+    display: none;
+  }
 }
 #panel {
   background: linear-gradient(180deg, var(--bg), var(--haze));

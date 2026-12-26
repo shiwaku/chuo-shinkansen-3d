@@ -1,4 +1,4 @@
-import { tint, water } from './relief.js'
+import { shadeTerrarium } from './relief.js'
 import * as ml from 'maplibre-gl'
 import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import { Protocol } from 'pmtiles'
@@ -36,29 +36,6 @@ function load(z: number, x: number, y: number): Promise<Tile> {
   return task
 }
 
-// Differentiate *decoded heights*, never blend the raw RGB encoding into a map.
-function colorRelief(ctx: CanvasRenderingContext2D, z: number, tileY: number) {
-  const image = ctx.getImageData(0, 0, 512, 512)
-  const px = image.data
-  const heights = new Float32Array(512 * 512)
-  for (let i = 0; i < heights.length; i++)
-    heights[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768
-  const spacing =
-    40075016.686 / (512 * 2 ** z * Math.cosh(Math.PI * (1 - (2 * (tileY + 0.5)) / 2 ** z)))
-  for (let i = 0; i < heights.length; i++) {
-    const col = i % 512,
-      row = i >> 9
-    const left = Math.min(col, 2),
-      right = Math.min(511 - col, 2)
-    const up = Math.min(row, 2),
-      down = Math.min(511 - row, 2)
-    const dx = (heights[i + right] - heights[i - left]) / ((right + left) * spacing)
-    const dy = (heights[i + 512 * down] - heights[i - 512 * up]) / ((down + up) * spacing)
-    if (heights[i] <= 0) water(px, i * 4, 10500)
-    else tint(px, i * 4, heights[i], dx, dy)
-  }
-  ctx.putImageData(image, 0, 0)
-}
 ml.addProtocol('chuo', async ({ url }, controller) => {
   const [, kind, z, x, y] = /^chuo:\/\/(shade|dem)\/(\d+)\/(\d+)\/(\d+)/.exec(url)!
   const { blob, level } = await load(+z, +x, +y)
@@ -84,7 +61,11 @@ ml.addProtocol('chuo', async ({ url }, controller) => {
     512
   )
   bitmap.close()
-  if (kind === 'shade') colorRelief(ctx, +z, +y)
+  if (kind === 'shade') {
+    const image = ctx.getImageData(0, 0, 512, 512)
+    shadeTerrarium(image.data, +z, +y)
+    ctx.putImageData(image, 0, 0)
+  }
   return { data: await createImageBitmap(canvas) }
 })
 

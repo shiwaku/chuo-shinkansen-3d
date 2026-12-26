@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "node scripts/check-data.mjs && tsc --noEmit && vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs && node tests/modes.mjs",
+    "test": "node tests/relief.mjs && node tests/smoke.mjs && node tests/modes.mjs",
     "build:local": "tsc --noEmit && vite build --mode localdata && node scripts/standalone.mjs --local"
   },
   "dependencies": {

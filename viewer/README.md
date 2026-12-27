@@ -1,6 +1,32 @@
 # ビューアーの開発
 
-通常の起動、ビルド、テストは[ルートの README](../README.md)を参照してください。
+[地図の使い方](../README.md) ｜ [データの出典](../docs/data-sources.md) ｜ [検証手順](../docs/verification.md) ｜ [開発の引き継ぎ](../docs/handover.md)
+
+## 地図と縦断面図の連動
+
+品川からの距離を選択状態として持ち、[route.ts](src/route.ts) の `atKm` で最寄りの標本を取得します。地図と縦断面図は同じ標本から地表・線路の高さを読みます。
+
+```mermaid
+flowchart TD
+  A["駅・路線・縦断面図の選択"] --> S["main.ts で距離を更新"]
+  B["再生と一時停止"] --> S
+  U["URL の km"] --> S
+  S --> R["route.ts で選択地点を特定"]
+  R --> P["profile.ts で縦断面図を更新"]
+  R --> M{"表示モード"}
+  M -->|立体・断面・真上| T["MapLibre のカスタム地形"]
+  T --> D["PC では deck.gl で路線描画"]
+  T --> C["タッチ端末では Canvas 2D で路線描画"]
+  D -->|路線の WebGL 中断| C
+  M -->|淡色地図| G["MapLibre の DEM と路線レイヤー"]
+```
+
+- **表示切り替え**　淡色地図へ切り替えるときは路線用のオーバーレイを外します。戻るときは破棄済みのレイヤーを再利用せず、選択地点と配色を反映して描き直します。
+- **WebGL の復旧**　地図本体の描画が中断したら再生を止めます。淡色地図の DEM をスタイル保存前に切り離し、復旧後に現在のモードを再設定します。立体表示で必要なカスタム地形もこの時点で追加します。
+- **画面の回転**　再読み込み後も全体表示と手動の拡大を区別します。地図の高さが限られる場合はナビゲーションの位置を変更します。
+- **URL**　MapLibre が `map`、アプリが `mode` と `km` を管理します。ドラッグの途中では標本のみを更新し、指を離したときに距離を確定します。無効なカメラ指定は取り除き、全体表示に戻します。
+
+## 主なファイル
 
 | ファイル | 処理 |
 | --- | --- |
@@ -16,20 +42,54 @@
 | `src/profile.ts` | 縦断面図を Canvas で描画し、選択地点を地図と同期 |
 | `src/exports.ts`、`src/glb.js` | 路線データ、地形モデル、出典の保存 |
 | `scripts/check-data.mjs` | 公開ビルドの前に駅数、標本数、位置、標高格子のサイズを検査 |
-| `scripts/standalone.mjs` | 依存ライブラリの権利表記と JS・CSS を HTML に埋め込み |
-| `tests/relief.mjs` | Terrarium の標高・段彩・光源の向きと海岸距離を検査 |
-| `tests/smoke.mjs` | ブラウザで主要操作、保存データ、オフライン動作を確認 |
-| `tests/modes.mjs`、`tests/route-pixels.mjs` | 地図部分の画像で全5区間の桃色・青色の路線と赤一色の路線を検査。段彩の乗算結果を画素値で確認し、4モード間の全12通り、連続操作、30倍での淡色地図との往復、淡色地図のURLから立体への切り替えを試験。外部通信を避けるため背景には平坦な標高タイルと空のベクトルタイルを使用 |
-| `tests/mobile.mjs` | タッチ操作、縦横の切り替え、描画の復帰と PWA のオフライン起動を検査 |
+| `scripts/standalone.mjs` | 出典の埋め込み、単体 HTML と公開版のサービスワーカー生成 |
 | `scripts/worker.js` | 公開ビルドに含めたファイルだけをバージョンごとに保存 |
-| `tests/archives.mjs` | ローカルの実タイルを使い、乗算の有無、最大ズームと親タイルへの切り替え、拡大再生、画面サイズ別の駅選択、空中写真の通信失敗からの復帰を検査 |
+| [public/manifest.webmanifest](public/manifest.webmanifest) | ホーム画面用の名前、アイコン、起動 URL、適用範囲 |
+
+## ビルドと PWA
+
+Node.js 24 を用意し、`viewer/` で `npm ci` を実行します。
+
+| コマンド | 確認できる内容 |
+| --- | --- |
+| `npm run dev` | Vite の開発サーバー。サービスワーカーは登録しない |
+| `npm run build` | 公開用データの検査、型検査、`dist/` とリポジトリ直下の単体 HTML を生成 |
+| `npm run preview` | 生成した配布版を localhost で配信。PWA の登録・更新を確認 |
+| `npm test` | ビルド済みの公開版で[自動テスト一式](../docs/verification.md)を実行 |
+
+[standalone.mjs](scripts/standalone.mjs) は公開版の HTML にマニフェストとアイコンを設定し、ビルドで決まったファイル名とバージョンを [worker.js](scripts/worker.js) に埋め込みます。URL は配信先のサブディレクトリを基準に解決します。キャッシュはサイトのスコープとビルド内容ごとに分かれ、更新時に同じスコープの旧版を削除します。
+
+単体 HTML は JS・CSS を内包します。開発サーバー、単体 HTML、ローカルのタイルサーバー、非公開ビルドでは PWA のサービスワーカーを登録しません。WebGL 2 は地形の表示に必要です。
 
 ## データ仕様
 
-`data/model.json` の `route` は品川からの距離（km）、経度、緯度、線路標高（m）、地表標高（m）の順です。`stops` は駅名と距離の組です。`ground_zoom` は各地点の地表標高の抽出ズームです。`data/terrain.json` の `relief` は北西から東へ行優先に並べた2,369列×993行の符号付き16ビット整数（リトルエンディアン、m）を Base64 で格納しています。各地点で利用できる最も高いズームの Terrarium タイルを復号し、地表断面は双線形補間、地形格子は最近傍の画素で取得して整数に丸めています。
+`../data/model.json` の `route` は品川からの距離（km）、経度、緯度、線路標高（m）、地表標高（m）の順です。`stops` は駅名と距離の組です。`ground_zoom` は各地点の地表標高の抽出ズームです。`../data/terrain.json` の `relief` は北西から東へ行優先に並べた2,369列×993行の符号付き16ビット整数（リトルエンディアン、m）を Base64 で格納しています。各地点で利用できる最も高いズームの Terrarium タイルを復号し、地表断面は双線形補間、地形格子は最近傍の画素で取得して整数に丸めています。
 
 GLB の原点は東経138.31度・北緯35.37度の標高0 mで、東が +X、上が +Y、南が +Z です。経度1度を90.87 km、緯度1度を110.95 kmとする局所近似です。線路や駅の大きさと底面の厚みは視認用です。底面を閉じていないため、そのままの3Dプリントには適しません。
 
-## 手元のデータで確認する場合
 
-同じ形式の非公開データを `../data/local.json` に置いた場合のみ、`npm run build:local` で `dist-local/` と `../ChuoLinear-MapLibre-Local.html` を作れます。確認には `node tests/smoke.mjs --local` を使用します。ローカルのタイルを併用する場合は `scripts/serve.py` に `--local` を指定します。このビルドは Pages に配信しません。元資料の利用条件を確認するまで、当該 HTML やそこから出力したファイルの外部共有は避けてください。
+## 標高データを再生成する場合
+
+通常の開発では再生成を省略できます。再生成は **リポジトリ直下** から Python 3.10 以降で行います。[Mapterhorn の配信方法](https://mapterhorn.com/data-access/)を確認し、日本域の `6-56-25.pmtiles` と、低ズーム用の planet.pmtiles の日本域を抽出した `planet-japan.pmtiles` を `data/archives/` に用意します。
+
+```sh
+python -m pip install -r scripts/requirements.txt
+python scripts/prepare.py data/archives
+python scripts/terrain_max.py data/archives
+```
+
+[prepare.py](../scripts/prepare.py) は `data/model.json`、[terrain_max.py](../scripts/terrain_max.py) は `data/terrain.json` を更新します。地表標高だけを再取得する場合は `python scripts/profile_max.py data/archives` を使います。出力を変更したら差分と[データの検査項目](scripts/check-data.mjs)を確認してください。
+
+## 実タイルをローカルで表示する
+
+公開版をビルドしてから、上記の標高アーカイブと国土地理院の `optimal_bvmap-v1.pmtiles` を指定します。パスは手元の配置に合わせて変更できます。
+
+```sh
+python scripts/serve.py data/archives data/archives/optimal_bvmap-v1.pmtiles
+```
+
+[ローカル地図](http://127.0.0.1:4173/) ではシステムフォントを使い、外部スプライトを省略します。空中写真には通信が必要です。別の端末ウィンドウで `viewer/` に移動し、`node tests/archives.mjs` を実行します。Vite のプレビューと同じポートを使用する場合は、片方を停止するか `--port` で変更します。
+
+## 非公開の線形を確認する場合
+
+`viewer/` で、公開モデルと同じ形式の非公開データを `../data/local.json` に置いた場合のみ、`npm run build:local` で `dist-local/` と `../ChuoLinear-MapLibre-Local.html` を作れます。確認には `node tests/smoke.mjs --local` を使用します。ローカルのタイルを併用する場合は、リポジトリ直下から `python scripts/serve.py data/archives data/archives/optimal_bvmap-v1.pmtiles --local` を実行します。このビルドは Pages に配信しません。元資料の利用条件を確認するまで、当該 HTML やそこから出力したファイルの外部共有は避けてください。

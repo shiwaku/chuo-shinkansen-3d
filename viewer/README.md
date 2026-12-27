@@ -12,6 +12,7 @@
 | `src/mesh.js` | 標高を彩色して通常地形と北側断面の三角形メッシュを作成 |
 | `src/terrain.ts` | メッシュを Web Mercator 座標に変換し、WebGL 2 で描画 |
 | `src/layers.ts` | deck.gl の PathLayer と ScatterplotLayer で地下の線路も透視表示 |
+| `src/screen-route.ts` | タッチ端末と路線用 WebGL の中断時に駅ラベルと同じ投影で路線を描画 |
 | `src/profile.ts` | 縦断面図を Canvas で描画し、選択地点を地図と同期 |
 | `src/exports.ts`、`src/glb.js` | 路線データ、地形モデル、出典の保存 |
 | `scripts/check-data.mjs` | 公開ビルドの前に駅数、標本数、位置、標高格子のサイズを検査 |
@@ -19,6 +20,8 @@
 | `tests/relief.mjs` | Terrarium の標高・段彩・光源の向きと海岸距離を検査 |
 | `tests/smoke.mjs` | ブラウザで主要操作、保存データ、オフライン動作を確認 |
 | `tests/modes.mjs`、`tests/route-pixels.mjs` | 地図部分の画像で全5区間の桃色・青色の路線と赤一色の路線を検査。段彩の乗算結果を画素値で確認し、4モード間の全12通り、連続操作、30倍での淡色地図との往復、淡色地図のURLから立体への切り替えを試験。外部通信を避けるため背景には平坦な標高タイルと空のベクトルタイルを使用 |
+| `tests/mobile.mjs` | タッチ操作、縦横の切り替え、描画の復帰と PWA のオフライン起動を検査 |
+| `scripts/worker.js` | 公開ビルドに含めたファイルだけをバージョンごとに保存 |
 | `tests/archives.mjs` | ローカルの実タイルを使い、乗算の有無、最大ズームと親タイルへの切り替え、拡大再生、画面サイズ別の駅選択、空中写真の通信失敗からの復帰を検査 |
 
 ## データ仕様

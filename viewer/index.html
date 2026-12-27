@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#106760" />
+    <meta name="apple-mobile-web-app-title" content="リニア地形図" />
     <title>リニア中央新幹線 | 3D地形図</title>
     <meta
       name="description"
@@ -27,7 +29,7 @@
       </div>
       <div class="spacer"></div>
       <button id="theme" title="配色を切り替える" aria-label="配色を切り替える">◐</button>
-      <button id="info">データと出典</button>
+      <button id="info">データ<span>と出典</span></button>
       <button id="save" class="primary">
         <svg viewBox="0 0 24 24"><path d="M12 3V16M7 11L12 16L17 11M4 16V21H20V16" /></svg>保存
       </button>
@@ -68,6 +70,7 @@
       <div id="dem-info" class="glass" hidden></div>
       <div id="ramp" class="glass"><span>標高</span>0<i></i>3,776 m</div>
       <div id="credit">
+        <span id="connection" hidden>オフライン · </span>
         <a
           id="gsi"
           href="https://maps.gsi.go.jp/development/ichiran.html"
@@ -85,9 +88,13 @@
     </main>
     <section id="panel">
       <div id="summary">
-        <h2>縦断面図</h2>
+        <h2>
+          <button id="toggle-plot" aria-expanded="true" aria-controls="plot">
+            縦断面図<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
+          </button>
+        </h2>
         <span id="edition"></span>
-        <button id="line-style" aria-pressed="true" title="区間別の色分けと赤一色を切り替えます">
+        <button id="line-style" aria-pressed="true" aria-label="区間別の色分け" title="区間別の色分けと赤一色を切り替えます">
           <span class="split-key"><i></i>地表以上<i></i>地表未満（概算）</span>
           <span class="red-key"><i></i>赤一色</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4" /></svg>
@@ -95,7 +102,7 @@
         <div class="spacer"></div>
         <div class="readings">
           <button id="play" class="primary" aria-label="再生">▶</button>
-          <span>品川から <b id="distance"></b> km</span>
+          <span><span class="origin">品川から </span><b id="distance"></b> km</span>
           <span class="green">地表 <b id="ground"></b> m</span>
           <span class="red">線路 <b id="rail"></b> m</span>
         </div>
@@ -119,6 +126,8 @@
         <button>閉じる ×</button>
       </form>
       <p id="source"></p>
+      <p>地図は指で移動し、2本指で拡大・縮小や回転、上下にスワイプして傾斜を調整できます。駅をタップするか縦断面図を指でなぞると地点を選べます。</p>
+      <p id="offline-ready" hidden>オフライン起動の準備ができました。立体・断面・真上と縦断面図を利用できます。淡色地図・最高解像度・空中写真には通信が必要です。</p>
       <p>
         路線は概算の線路標高が地表以上なら桃色、地表未満なら青色です。縦断面図の凡例で赤一色に切り替えられます。断面では路線の南側を取り除きます。再生は距離に比例し、実際の運転速度とは異なります。地表と線路の差から実際のトンネル位置や深さは判定できません。
       </p>

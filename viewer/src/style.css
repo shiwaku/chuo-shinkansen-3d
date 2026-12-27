@@ -35,8 +35,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
+  height: 100vh;
   height: 100dvh;
-  min-height: 590px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
 }
@@ -420,124 +423,6 @@ pre {
     padding: 4px 6px;
   }
 }
-@media (max-width: 680px) {
-  header {
-    padding: 10px 3%;
-  }
-  .logo {
-    width: 32px;
-  }
-  h1 {
-    font-size: 15px;
-  }
-  small {
-    font-size: 10px;
-  }
-  button,
-  #modes button {
-    font-size: 12px;
-    padding: 7px 9px;
-  }
-  #theme {
-    width: 31px;
-    height: 33px;
-    font-size: 18px;
-  }
-  #save svg,
-  #ramp,
-  .maplibregl-ctrl-fullscreen {
-    display: none;
-  }
-  #views {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-  }
-  #views button {
-    font-size: 11px;
-    padding: 6px;
-  }
-  #tools {
-    padding: 3px;
-  }
-  input {
-    width: 100px;
-  }
-  #summary {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  #panel {
-    padding: 9px 3%;
-  }
-  h2 {
-    font-size: 15px;
-  }
-  .readings {
-    width: 100%;
-    justify-content: space-between;
-    font-size: 11px;
-    gap: 4px;
-  }
-  b {
-    font-size: 14px;
-  }
-  #play {
-    width: 31px;
-    height: 31px;
-  }
-  .green:before,
-  .red:before {
-    width: 10px;
-    margin-right: 3px;
-  }
-  footer {
-    font-size: 10px;
-  }
-  #plot {
-    height: clamp(110px, 18vh, 172px);
-  }
-  .maplibregl-ctrl-top-right {
-    top: auto;
-    bottom: 32px;
-    right: 0;
-  }
-  #credit {
-    font-size: 10px;
-  }
-  .station {
-    padding: 4px;
-    font-size: 10px;
-  }
-}
-@media (max-width: 380px) {
-  .readings span {
-    white-space: nowrap;
-    font-size: 10px;
-  }
-  .readings b {
-    font-size: 12px;
-  }
-  .readings span:before {
-    display: none;
-  }
-  .buttons {
-    gap: 6px;
-  }
-  .logo {
-    display: none;
-  }
-  header {
-    gap: 4px;
-  }
-  #modes button {
-    padding: 7px;
-  }
-  #views svg {
-    display: none;
-  }
-}
-
 #dem-info {
   position: absolute;
   bottom: 48px;
@@ -566,23 +451,6 @@ pre {
   }
   .maplibregl-ctrl-top-right {
     top: 126px;
-  }
-}
-@media (max-width: 680px) {
-  .maplibregl-ctrl-top-right {
-    top: auto;
-  }
-  #dem-info {
-    font-size: 10px;
-    bottom: 42px;
-  }
-}
-@media (max-width: 680px) and (max-height: 700px) {
-  #views button {
-    padding: 3px 6px;
-  }
-  #tools label {
-    padding-block: 3px;
   }
 }
 /* Map lettering stays upright while geographic anchors follow the camera. */
@@ -761,41 +629,374 @@ pre {
     justify-content: space-between;
   }
 }
-@media (max-width: 680px) {
-  #line-style {
+#info {
+  gap: 0;
+}
+#toggle-plot {
+  padding: 0 3px;
+  background: transparent;
+  border: 0;
+  font-size: inherit;
+  min-height: 36px;
+}
+#toggle-plot svg {
+  color: var(--green);
+  width: 15px;
+}
+.collapsed #toggle-plot svg {
+  transform: rotate(180deg);
+}
+.collapsed footer {
+  display: none;
+}
+button {
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+dialog {
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+dialog form {
+  position: sticky;
+  top: -22px;
+  background: var(--bg);
+  padding-block: 6px;
+}
+dialog button {
+  min-height: 42px;
+}
+#offline-ready {
+  color: var(--green);
+}
+@media (max-width: 1050px) {
+  #edition {
+    display: none;
+  }
+}
+@media (max-width: 680px), (max-height: 540px) {
+  header {
+    gap: 5px;
+    padding: 6px 10px;
+  }
+  .logo {
+    width: 31px;
+  }
+  h1 {
+    font-size: 15px;
+  }
+  h1 span,
+  footer span:first-child,
+  #save svg,
+  #info span,
+  #ramp,
+  .maplibregl-ctrl-group .maplibregl-ctrl-fullscreen,
+  .maplibregl-ctrl-group:has(.maplibregl-ctrl-fullscreen) {
+    display: none;
+  }
+  small {
     font-size: 10px;
+  }
+  button,
+  #modes button,
+  #views button {
+    font-size: 12px;
+    padding: 6px 10px;
+    min-height: 40px;
+  }
+  #theme {
+    width: 40px;
+  }
+  #tools {
+    top: 8px;
+    left: 10px;
+    padding: 3px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+  }
+  #modes {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1.5fr;
+  }
+  #tools label {
+    padding: 0 7px;
+    gap: 7px;
+    margin: 0;
+    border: none;
+    min-height: 38px;
+  }
+  #height,
+  #shade-control {
+    flex: 1;
+    min-width: 0;
+  }
+  input[type='range'] {
+    flex: 1;
+    min-width: 44px;
+    width: 0;
+    height: 36px;
+    touch-action: pan-y;
+  }
+  #tools #photo {
+    width: auto;
+  }
+  #aerial {
+    width: 17px;
+    height: 17px;
+  }
+  #views {
+    right: 10px;
+    gap: 5px;
+    flex-direction: row;
+  }
+  #views svg {
+    width: 16px;
+  }
+  #credit {
+    bottom: 4px;
+    right: 6px;
+    font-size: 10px;
+  }
+  .maplibregl-ctrl-bottom-left {
+    left: 0;
+    bottom: 0;
+  }
+  .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
+    margin: 0 0 5px 6px;
+    font-size: 10px;
+  }
+  #dem-info {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+  .station {
+    min-height: 32px;
     padding: 4px;
+    font-size: 11px;
+  }
+  #panel {
+    padding: 3px 10px 5px;
+  }
+  #summary {
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: 14px;
+  }
+  #line-style {
+    font-size: 11px;
+    padding: 4px 6px;
+    min-height: 38px;
     margin-left: auto;
   }
   #line-style i {
-    width: 10px;
-    margin-right: 2px;
+    width: 12px;
+    margin-right: 3px;
   }
   #line-style i + i {
-    margin-left: 4px;
+    margin-left: 6px;
   }
   #line-style svg {
-    width: 12px;
-  }
-  #edition {
-    font-size: 10px;
-    padding: 3px 4px;
+    width: 13px;
   }
   .readings {
-    gap: 3px;
+    width: 100%;
+    justify-content: space-between;
+    font-size: 11px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  b {
+    font-size: 14px;
+  }
+  #play {
+    width: 40px;
+    height: 40px;
+    flex: none;
+  }
+  .green:before,
+  .red:before {
+    display: none;
   }
   #plot {
-    margin-top: 1px;
+    margin-top: 2px;
+    height: clamp(94px, 17dvh, 166px);
+  }
+  footer {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+  #status {
+    width: max-content;
+    max-width: 88%;
+    bottom: 26%;
   }
 }
-@media (max-width: 380px) {
-  #summary {
-    gap: 3px;
+@media (max-width: 680px) {
+  #tools {
+    right: 10px;
   }
+  #views {
+    top: auto;
+    bottom: 31px;
+    left: 10px;
+    justify-content: center;
+  }
+  #views button {
+    flex: 1 1 auto;
+  }
+  #dem-info {
+    left: 10px;
+    bottom: 77px;
+  }
+  .maplibregl-ctrl-top-right {
+    top: auto;
+    bottom: 80px;
+    right: 0;
+  }
+  .maplibregl-ctrl-group button {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 370px) {
+  .logo,
+  #views svg,
   #line-style svg {
     display: none;
   }
   #line-style {
-    letter-spacing: -0.04em;
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+  .readings b {
+    font-size: 12px;
+  }
+  .readings {
+    font-size: 10px;
+  }
+  .station {
+    font-size: 10px;
+  }
+  #tools label {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+@media (max-width: 680px) and (max-height: 760px), (max-height: 540px) {
+  .maplibregl-ctrl-top-right {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  header {
+    padding-block: 2px;
+  }
+  header small,
+  .logo,
+  footer,
+  #views svg,
+  #ramp,
+  .readings .origin {
+    display: none;
+  }
+  .station {
+    min-height: 27px;
+    font-size: 10px;
+  }
+  #tools {
+    top: 4px;
+    left: 6px;
+    right: auto;
+    width: 276px;
+    padding: 2px;
+  }
+  #modes button,
+  #views button {
+    min-height: 34px;
+    padding: 4px 7px;
+  }
+  #tools label,
+  input[type='range'] {
+    min-height: 30px;
+    height: 30px;
+  }
+  #views {
+    left: auto;
+    top: 6px;
+    bottom: auto;
+    right: 6px;
+  }
+  #dem-info {
+    bottom: 28px;
+  }
+  #panel {
+    padding: 2px 6px;
+  }
+  #plot {
+    height: clamp(78px, 23dvh, 118px);
+  }
+  #summary {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .readings {
+    width: auto;
+    gap: 10px;
+  }
+  .readings b {
+    min-width: 0;
+  }
+  #line-style {
+    margin-left: 0;
+  }
+}
+@media (max-height: 540px) and (max-width: 650px) and (orientation: landscape) {
+  #line-style {
+    font-size: 0;
+  }
+  .readings {
+    gap: 5px;
+  }
+  #views {
+    flex-direction: column;
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  body:has(#panel:not(.collapsed)) header {
+    display: none;
+  }
+}
+@media (max-width: 680px) and (max-height: 590px) and (orientation: portrait) {
+  #views button,
+  #modes button {
+    min-height: 36px;
+  }
+  #tools label,
+  input[type='range'] {
+    min-height: 32px;
+    height: 32px;
+  }
+  .station {
+    min-height: 27px;
+  }
+}
+@media (max-width: 550px) and (max-height: 540px) and (orientation: landscape) {
+  .readings {
+    font-size: 10px;
+  }
+  .readings b {
+    font-size: 12px;
+  }
+  #tools {
+    width: min(276px, 72%);
   }
 }

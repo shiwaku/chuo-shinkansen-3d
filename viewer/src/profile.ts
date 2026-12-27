@@ -12,6 +12,7 @@ export function profile(
   const y = (m: number) => h - 32 - (m / 3200) * (h - 45)
 
   function resize() {
+    if (!canvas.clientWidth || !canvas.clientHeight) return
     const ratio = Math.min(devicePixelRatio, 2)
     w = canvas.clientWidth
     h = canvas.clientHeight
@@ -92,6 +93,7 @@ export function profile(
 
   function draw(point: Sample) {
     current = point
+    if (canvas.hidden || !w || !h) return
     const [km, , , r, g] = point
     ctx.clearRect(0, 0, w, h)
     ctx.drawImage(base, 0, 0, w, h)
@@ -115,15 +117,22 @@ export function profile(
   }
   function scrub(e: PointerEvent) {
     const px = e.clientX - canvas.getBoundingClientRect().left
-    const station = stations.find((s) => Math.abs(x(s.km) - px) < 5)
+    const radius = e.pointerType === 'touch' ? 10 : 5
+    const station = stations.find((s) => Math.abs(x(s.km) - px) < radius)
     select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0])
   }
+  // A fast scrub must not start browser fling suppression of the next button tap.
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary) return
     canvas.setPointerCapture(e.pointerId)
     scrub(e)
   }
   canvas.onpointermove = (e) => {
     if (canvas.hasPointerCapture(e.pointerId)) scrub(e)
+  }
+  canvas.onpointercancel = (e) => {
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
   }
   canvas.onkeydown = (e) => {
     const keys: Record<string, number> = {

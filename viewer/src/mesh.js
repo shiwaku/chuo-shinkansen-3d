@@ -60,9 +60,9 @@ function colorGrid() {
 colorGrid()
 
 // Keep all perimeter walls during camera movement, reducing only the top grid.
-function indices(rows, stride = 1) {
-  const sides = 2 * (W + rows - 2)
-  const cells = Math.ceil((W - 1) / stride) * Math.ceil((rows - 1) / stride)
+function indices(rows, stride = 1, columns = W) {
+  const sides = 2 * (columns + rows - 2)
+  const cells = Math.ceil((columns - 1) / stride) * Math.ceil((rows - 1) / stride)
   const F = new Uint32Array((cells + sides) * 6)
   let offset = 0
   function quad(a, b, c, d) {
@@ -73,33 +73,34 @@ function indices(rows, stride = 1) {
     F[offset++] = b
     F[offset++] = d
   }
-  for (let i = 0; i < W - 1; i += stride) {
+  for (let i = 0; i < columns - 1; i += stride) {
     const left = i * rows,
-      right = Math.min(W - 1, i + stride) * rows
+      right = Math.min(columns - 1, i + stride) * rows
     for (let j = 0; j < rows - 1; j += stride) {
       const end = Math.min(rows - 1, j + stride)
       quad(left + j, right + j, left + end, right + end)
     }
   }
   for (let k = 0; k < sides; k++) {
-    const p = W * rows + 4 * k
+    const p = columns * rows + 4 * k
     quad(p + 1, p, p + 3, p + 2)
   }
   return F
 }
 
-function surface(cut) {
-  // The north-side section ends exactly on the route. Avoid stretching any
-  // north-south interval beyond one DEM cell, even near Nagoya.
-  const rows = cut ? Math.ceil((62 + Math.max(...coords.map((p) => p[1]))) / step) + 1 : H
-  const count = W * rows + 8 * (W + rows - 2)
+function surface(cut, sample = 1) {
+  const columns = (W - 1) / sample + 1
+  const interval = step * sample
+  // The north-side section ends exactly on the route at both resolutions.
+  const rows = cut ? Math.ceil((62 + Math.max(...coords.map((p) => p[1]))) / interval) + 1 : (H - 1) / sample + 1
+  const count = columns * rows + 8 * (columns + rows - 2)
   const X = new Float32Array(count),
     Y = new Float32Array(count),
     Z = new Float32Array(count)
   const RGB = new Uint8Array(3 * count)
   let idx = coords.length - 1
-  for (let i = 0; i < W; i++) {
-    const x = i * step - 148
+  for (let i = 0; i < columns; i++) {
+    const x = i * interval - 148
     while (idx > 1 && coords[idx - 1][0] < x) idx--
     const a = coords[idx],
       b = coords[idx - 1]
@@ -108,11 +109,11 @@ function surface(cut) {
     const onRoute = cut && x >= coords.at(-1)[0] && x <= coords[0][0]
     for (let j = 0; j < rows; j++) {
       const q = i * rows + j
-      const y = cut ? lerp(-62, edge, j / (rows - 1)) : j * step - 62
+      const y = cut ? lerp(-62, edge, j / (rows - 1)) : j * interval - 62
       const v = (y + 62) / step,
         r = Math.min(H - 2, Math.floor(v)),
         f = v - r
-      const n = i + r * W
+      const n = i * sample + r * W
       let h = lerp(dem[n], dem[n + W], f)
       if (onRoute && j === rows - 1) h = lerp(a[3], b[3], t)
       X[q] = x
@@ -123,11 +124,11 @@ function surface(cut) {
     }
   }
   const border = []
-  for (let i = 0; i < W; i++) border.push(i * rows)
-  for (let j = 1; j < rows; j++) border.push((W - 1) * rows + j)
-  for (let i = W - 2; i >= 0; i--) border.push(i * rows + rows - 1)
+  for (let i = 0; i < columns; i++) border.push(i * rows)
+  for (let j = 1; j < rows; j++) border.push((columns - 1) * rows + j)
+  for (let i = columns - 2; i >= 0; i--) border.push(i * rows + rows - 1)
   for (let j = rows - 2; j > 0; j--) border.push(j)
-  let cursor = W * rows
+  let cursor = columns * rows
   function side(index, z, color) {
     X[cursor] = X[index]
     Y[cursor] = Y[index]
@@ -146,6 +147,6 @@ function surface(cut) {
     side(a, -3.4, bottom)
     side(b, -3.4, bottom)
   }
-  return { X, Y, Z, RGB, F: indices(rows), rows }
+  return { X, Y, Z, RGB, F: indices(rows, 1, columns), rows, columns }
 }
 export { surface, indices, spacingM, coords, along, stations }

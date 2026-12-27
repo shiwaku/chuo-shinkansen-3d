@@ -36,7 +36,7 @@ function program(gl: WebGL2RenderingContext) {
   return result
 }
 
-function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows }: ReturnType<typeof surface>) {
+function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows, columns }: ReturnType<typeof surface>) {
   const vao = gl.createVertexArray()
   gl.bindVertexArray(vao)
   const points = new Float32Array(3 * X.length)
@@ -49,7 +49,7 @@ function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows }: ReturnTyp
     points[3 * i + 1] = p.y
     points[3 * i + 2] = p.z
   }
-  const preview = indices(rows, 4)
+  const preview = indices(rows, 4, columns)
   const sizes = [F.length, preview.length]
   const buffers = [points, RGB, F, preview].map((data, i) => {
     const buffer = gl.createBuffer()
@@ -85,6 +85,8 @@ export function terrain(state: {
 }): CustomLayerInterface {
   let shader: WebGLProgram, model: ReturnType<typeof upload> | undefined
   let moving: () => boolean, cut: boolean
+  let sample = 1
+  let sampling: () => number
   return {
     id: 'terrain',
     type: 'custom',
@@ -93,12 +95,17 @@ export function terrain(state: {
       if (!(gl instanceof WebGL2RenderingContext)) throw Error('WebGL 2 が必要です')
       shader = program(gl)
       moving = () => map.isMoving()
+      // Quarter the vertex count on touch devices at overview scale only.
+      const touch = matchMedia('(pointer: coarse)').matches
+      sampling = () => touch && map.getZoom() < 8 ? 2 : 1
     },
     render(gl, { defaultProjectionData }) {
-      if (!model || cut !== state.cut) {
+      const next = model && moving() ? sample : sampling()
+      if (!model || cut !== state.cut || next !== sample) {
         model?.remove()
         cut = state.cut
-        model = upload(gl, surface(cut))
+        sample = next
+        model = upload(gl, surface(cut, sample))
       }
       gl.useProgram(shader)
       gl.uniformMatrix4fv(

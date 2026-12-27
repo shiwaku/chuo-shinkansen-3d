@@ -187,7 +187,12 @@ function setup(map: ml.Map) {
       source: 'rail',
       type: 'line',
       layout: { 'line-join': 'round' },
-      paint: { 'line-width': width, 'line-color': color },
+      // Terrain tiles can retain the first frame of a colour transition.
+      paint: {
+        'line-width': width,
+        'line-color': color,
+        'line-color-transition': { duration: 0, delay: 0 },
+      },
     })
   }
   add({

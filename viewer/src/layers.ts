@@ -63,7 +63,7 @@ function railway(factor: number, split: boolean) {
 }
 
 export function createOverlay() {
-  const overlay = new MapboxOverlay({ interleaved: false })
+  const overlay = new MapboxOverlay({ interleaved: false, useDevicePixels: Math.min(devicePixelRatio, 2) })
   let cached: { factor: number; split: boolean; layers: ReturnType<typeof railway> } | undefined
   function draw(point: Sample, factor: number, split: boolean) {
     if (cached?.factor !== factor || cached.split !== split)

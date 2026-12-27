@@ -1,6 +1,6 @@
 import { placeNames, overlaps } from './places'
 import { elevationGradient } from './relief.js'
-import { paintRail, centerLevel, focusPoint, maximum, showBasemap } from './basemap'
+import { archives, paintRail, centerLevel, focusPoint, maximum, showBasemap } from './basemap'
 import model from '#model'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -13,8 +13,10 @@ import { setupExports, local } from './exports'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
+const canLoadTiles = () => archives || navigator.onLine
 function hashMode() {
   const value = new URLSearchParams(location.hash.slice(1)).get('mode')
+  if (value === 'gsi' && !canLoadTiles()) return '3d'
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
 const state = { cut: false, flat: false, height: 14 }
@@ -31,6 +33,19 @@ const isOnlineMap = () => mode === 'gsi'
 const factor = () => (isOnlineMap() || state.flat ? 0 : state.height)
 const mapEl = el('map')
 
+// Standalone HTML and the local archive server must never install a worker.
+if (
+  document.querySelector('link[rel="manifest"]') &&
+  location.protocol !== 'file:' &&
+  !archives &&
+  'serviceWorker' in navigator
+) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { el('offline-ready').hidden = false })
+    .catch(() => console.warn('オフライン起動の準備ができませんでした。'))
+}
+
 setupExports(state)
 try {
   document.documentElement.classList.toggle(
@@ -45,6 +60,17 @@ try {
 if (import.meta.env.DEV) {
   el('licenses').textContent = '配布ビルドには使用ライブラリのライセンスが含まれます。'
 }
+const shortScreen = matchMedia('(max-height: 540px) and (orientation: landscape)')
+const togglePlot = el('toggle-plot')
+function expandPlot(open: boolean) {
+  togglePlot.setAttribute('aria-expanded', String(open))
+  el('panel').classList.toggle('collapsed', !open)
+  el('plot').hidden = !open
+}
+expandPlot(!shortScreen.matches)
+shortScreen.addEventListener('change', () => expandPlot(!shortScreen.matches))
+togglePlot.onclick = () => expandPlot(el('plot').hidden)
+
 const chart = profile(el('plot') as HTMLCanvasElement, seek, () => split)
 el('line-style').onclick = () => {
   split = !split
@@ -76,6 +102,7 @@ function initMap() {
       ...overviewOptions(),
       hash: 'map',
       minZoom: 5,
+      pixelRatio: Math.min(devicePixelRatio, 2),
       maxZoom: isOnlineMap() ? 18 : 11,
       maxPitch: 75,
       renderWorldCopies: false,
@@ -87,14 +114,18 @@ function initMap() {
     throw e
   }
 }
-const hasInitialView = new URLSearchParams(location.hash.slice(1)).has('map')
+function useHashCamera() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  return params.has('map') && (params.get('mode') !== 'gsi' || canLoadTiles())
+}
+const hasInitialView = useHashCamera()
 // Register before MapLibre so an in-page link to Z16 first lifts the 3D zoom limit.
 let ready = false
 window.addEventListener('hashchange', () => {
   if (!ready) return
   const next = hashMode()
   const hash = location.hash
-  const hasView = new URLSearchParams(hash.slice(1)).has('map')
+  const hasView = useHashCamera()
   pause()
   if (next !== mode || !hasView) setMode(next, !hasView)
   if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
@@ -135,7 +166,7 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 }
 function layoutLabels() {
   const view = viewport()
-  const small = view.width < 680
+  const small = view.width < 680 || view.height < 245
   const vertical = view.width >= 840 && view.height >= 355
   el('labels').classList.toggle('vertical', vertical)
   // Keep the whole label clickable, including on short landscape displays.
@@ -266,7 +297,8 @@ function overviewOptions(): maplibregl.CameraOptions {
     h = mapEl.clientHeight
   const pitch = mode === 'cut' ? 64 : mode === '3d' ? 47 : 0
   const maxWidth = w * (w < 680 ? 0.85 : 0.9)
-  const pixelsPerKm = Math.min(maxWidth / 296, Math.max(130, h - 112) / (pitch === 0 ? 124 : 118))
+  const usableHeight = shortScreen.matches ? Math.max(110, h - 66) : Math.max(130, h - 112)
+  const pixelsPerKm = Math.min(maxWidth / 296, usableHeight / (pitch === 0 ? 124 : 118))
   // Perspective makes the southern edge wider. Fit it as well as the endpoints.
   const scale =
     pixelsPerKm / (1 + (pixelsPerKm * 62 * Math.sin((pitch * Math.PI) / 180)) / (1.5 * h))
@@ -325,9 +357,26 @@ function setMode(next: string, resetView = true) {
   layoutLabels()
 }
 
+function updateConnection() {
+  const offline = !canLoadTiles()
+  for (const id of ['[data-mode="gsi"]', '#detail']) {
+    const button = document.querySelector<HTMLButtonElement>(id)!
+    button.disabled = offline
+  }
+  el('connection').hidden = !offline
+  if (offline && isOnlineMap() && ready) {
+    pause()
+    setMode('3d')
+  }
+}
+window.addEventListener('offline', updateConnection)
+window.addEventListener('online', updateConnection)
+updateConnection()
+
 map.on('load', () => {
   ready = true
-  setMode(mode, !hasInitialView)
+  const fallback = isOnlineMap() && !canLoadTiles()
+  setMode(fallback ? '3d' : mode, fallback || !hasInitialView)
   el('detail').onclick = () => {
     if (!isOnlineMap()) setMode('gsi')
     pause()

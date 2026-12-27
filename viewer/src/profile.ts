@@ -121,6 +121,8 @@ export function profile(
     const station = stations.find((s) => Math.abs(x(s.km) - px) < radius)
     select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0])
   }
+  // A fast scrub must not start browser fling suppression of the next button tap.
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
   canvas.onpointerdown = (e) => {
     if (!e.isPrimary) return
     canvas.setPointerCapture(e.pointerId)

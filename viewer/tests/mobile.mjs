@@ -82,6 +82,21 @@ try {
     assert.ok(await page.locator(dialog).evaluate((d) => d.scrollWidth <= d.clientWidth))
     await page.tap(dialog + ' form button')
   }
+  // Flick across the profile and immediately tap the line legend.
+  const input = await context.newCDPSession(page)
+  const box = await page.locator('#plot').boundingBox()
+  const drag = (type, offset) => input.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: offset == null ? [] : [{ x: box.x + offset, y: box.y + 25, id: 3 }],
+  })
+  await drag('touchStart', 35)
+  for (let x = 70; x <= 350; x += 35) await drag('touchMove', x)
+  await drag('touchEnd')
+  assert.equal(await page.innerText('#distance'), '0.0')
+  await page.tap('#line-style')
+  assert.equal(await page.getAttribute('#line-style', 'aria-pressed'), 'false')
+  await page.tap('#line-style')
+  await input.detach()
   await page.getByRole('button', { name: '長野県駅' }).tap()
   assert.equal(await page.innerText('#distance'), '177.5')
   await page.tap('#play')

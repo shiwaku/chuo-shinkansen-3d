@@ -433,9 +433,16 @@ map.on('load', () => {
     if (!state.cut) setMode('cut')
     seek(start)
     const [, lng, lat] = atKm(start)
+    // Leave the ground marker below the toolbar when it spans the map centre.
+    const height = mapEl.clientHeight
+    const tools = el('tools').getBoundingClientRect()
+    const mapBox = mapEl.getBoundingClientRect()
+    const space = tools.right > mapBox.left + mapBox.width / 2 - 8
+      ? Math.max(60, height * 0.53 - (tools.bottom - mapBox.top))
+      : height * 0.67
     map.jumpTo({
       center: [lng, lat + 0.08],
-      zoom: Math.min(9.4, Math.log2((mapEl.clientHeight * 0.67 * 64) / (3.4 * state.height + 25))),
+      zoom: Math.min(9.4, Math.log2((space * 64) / (3.4 * state.height + 25))),
       pitch: 66,
     })
   }

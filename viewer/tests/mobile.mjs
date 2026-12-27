@@ -119,6 +119,17 @@ try {
   }
   await page.locator('#plot').tap({ position: { x: 3, y: 25 } })
   await checkRoute(page, 'touch split after offline restart')
+  await page.tap('#alps')
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.screen-route')
+    const box = c.getBoundingClientRect()
+    const top = document.querySelector('#tools').getBoundingClientRect().bottom - box.top
+    const pixels = c.getContext('2d').getImageData(c.width / 2, 0, 1, c.height).data
+    // The green ground marker must be visible below the height slider.
+    const green = pixels.findIndex((red, i) =>
+      i % 4 === 0 && red === 12 && pixels[i + 1] === 102 && pixels[i + 2] === 94)
+    return green / 4 * box.height / c.height > top
+  })
   await context.setOffline(false)
   await page.waitForSelector('#detail:enabled')
   assert.deepEqual(errors, [])

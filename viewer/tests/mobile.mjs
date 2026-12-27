@@ -64,9 +64,15 @@ try {
     assert.deepEqual(problems, [], width + 'x' + height + ': ' + problems.join(', '))
     console.log('Touch layout', width, height)
   }
-  for (const [w, h] of [[390,844], [320,568], [360,640], [844,390], [667,375], [568,320], [390,844]]) {
+  await layout(1280, 820)
+  await page.reload()
+  await ready()
+  for (const [w, h] of [
+    [390, 844], [320, 568], [320, 480], [360, 640], [768, 541], [900, 565], [920, 600],
+    [844, 390], [667, 375], [568, 320], [390, 844],
+  ]) {
     await layout(w, h)
-    if (w > h) {
+    if (h <= 540) {
       assert.ok(await page.locator('#plot').isHidden())
       await page.tap('#toggle-plot')
       await page.waitForSelector('#plot')
@@ -102,6 +108,11 @@ try {
   await page.tap('#play')
   await page.waitForFunction(() => Number(document.querySelector('#distance').textContent) > 177.5)
   await page.tap('#play')
+  const paused = await page.innerText('#distance')
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('km'), paused)
+  await page.reload()
+  await ready()
+  assert.equal(await page.innerText('#distance'), paused)
   await page.tap('#line-style')
   await page.tap('#reset')
   await checkRoute(page, 'touch red before GPU reset', false)

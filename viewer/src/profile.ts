@@ -2,7 +2,7 @@ import { atKm, route, sections, railColors, stations, lengthKm, type Sample } fr
 
 export function profile(
   canvas: HTMLCanvasElement,
-  select: (km: number) => void,
+  select: (km: number, commit?: boolean) => void,
   split: () => boolean
 ) {
   const ctx = canvas.getContext('2d')!
@@ -115,11 +115,11 @@ export function profile(
     canvas.setAttribute('aria-valuenow', String(km))
     canvas.setAttribute('aria-valuetext', `品川から${km} km、地表${g} m、線路${r} m`)
   }
-  function scrub(e: PointerEvent) {
+  function scrub(e: PointerEvent, commit = true) {
     const px = e.clientX - canvas.getBoundingClientRect().left
     const radius = e.pointerType === 'touch' ? 10 : 5
     const station = stations.find((s) => Math.abs(x(s.km) - px) < radius)
-    select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0])
+    select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0], commit)
   }
   // A fast scrub must not start browser fling suppression of the next button tap.
   canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
@@ -129,6 +129,9 @@ export function profile(
     scrub(e)
   }
   canvas.onpointermove = (e) => {
+    if (canvas.hasPointerCapture(e.pointerId)) scrub(e, false)
+  }
+  canvas.onpointerup = (e) => {
     if (canvas.hasPointerCapture(e.pointerId)) scrub(e)
   }
   canvas.onpointercancel = (e) => {

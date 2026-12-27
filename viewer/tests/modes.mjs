@@ -92,6 +92,22 @@ try {
   const expected = plain.map((channel, i) => Math.round((channel * color[i]) / 255))
   const shaded = await checkOpacity(100, expected)
   console.log('GSI background, multiplied and expected RGB', plain, shaded, expected)
+  // Restoring the camera and the route alone is insufficient: the actual
+  // render-to-texture result must survive a lost main WebGL context.
+  await page.evaluate(() => new Promise((resolve) => {
+    const canvas = document.querySelector('.maplibregl-canvas')
+    const ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost', () => {
+      setTimeout(() => {
+        ext.restoreContext()
+        resolve()
+      }, 150)
+    }, { once: true })
+    ext.loseContext()
+  }))
+  await page.waitForSelector('#panel:not([inert])')
+  await checkOpacity(100, expected)
+  await checkRoute(page, 'GSI after GPU reset')
   await page.locator('#opacity').fill('85')
 
   await page.click('#line-style')
@@ -164,6 +180,11 @@ try {
   await checkRoute(page, 'fallback to GSI', false)
   await switchMode('cut')
   await checkRoute(page, 'fallback cut after GSI', false)
+  await page.goto(url + '#mode=gsi&map=16/35.171/136.882/0/40')
+  await page.waitForFunction(() => document.querySelector('#distance').textContent === '285.6')
+  await page.goto(url + '#mode=top&map=invalid')
+  await page.waitForFunction(() => document.querySelectorAll('.station:not([hidden])').length === 6)
+  assert.equal(await page.getAttribute('[data-mode=top]', 'aria-pressed'), 'true')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

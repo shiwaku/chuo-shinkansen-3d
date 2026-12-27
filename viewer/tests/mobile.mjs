@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { checkRoute } from './route-pixels.mjs'
 
 const server = await preview({
   base: '/chuo-shinkansen-3d/',
@@ -87,6 +88,23 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#distance').textContent) > 177.5)
   await page.tap('#play')
   await page.tap('#line-style')
+  await page.tap('#reset')
+  await checkRoute(page, 'touch red before GPU reset', false)
+  await page.waitForSelector('.screen-route')
+  await page.evaluate(() => new Promise((resolve) => {
+    const canvas = document.querySelector('.maplibregl-canvas')
+    const ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost', () => {
+      setTimeout(() => {
+        resolve(document.querySelector('#panel').inert)
+        ext.restoreContext()
+      }, 150)
+    }, { once: true })
+    ext.loseContext()
+  })).then((paused) => assert.equal(paused, true))
+  await page.waitForSelector('#panel:not([inert])')
+  await page.waitForSelector('#status', { state: 'hidden' })
+  await checkRoute(page, 'touch red after GPU reset', false)
   assert.equal(await page.getAttribute('#line-style', 'aria-pressed'), 'false')
   await context.setOffline(true)
   await page.waitForSelector('#connection')
@@ -99,6 +117,8 @@ try {
     await page.tap('[data-mode="' + mode + '"]')
     assert.equal(await page.getAttribute('[data-mode="' + mode + '"]', 'aria-pressed'), 'true')
   }
+  await page.locator('#plot').tap({ position: { x: 3, y: 25 } })
+  await checkRoute(page, 'touch split after offline restart')
   await context.setOffline(false)
   await page.waitForSelector('#detail:enabled')
   assert.deepEqual(errors, [])

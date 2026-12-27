@@ -154,6 +154,16 @@ try {
   await checkRoute(page, 'mobile red GSI', false)
   await switchMode('3d')
   await checkRoute(page, 'mobile red after GSI', false)
+  await page.evaluate(() => {
+    const gl = document.querySelector('#deckgl-overlay').getContext('webgl2')
+    gl.getExtension('WEBGL_lose_context').loseContext()
+  })
+  await page.waitForSelector('.screen-route')
+  await checkRoute(page, '2D fallback after lost deck context', false)
+  await switchMode('gsi')
+  await checkRoute(page, 'fallback to GSI', false)
+  await switchMode('cut')
+  await checkRoute(page, 'fallback cut after GSI', false)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

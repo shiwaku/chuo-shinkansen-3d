@@ -2,7 +2,7 @@
 
 [3D地形図を開く](https://shiwaku.github.io/chuo-shinkansen-3d/)　｜　[陰影段彩図と淡色地図を重ねて見る](https://shiwaku.github.io/chuo-shinkansen-3d/#mode=gsi)
 
-品川から名古屋までの6駅と南アルプスの高低差を、立体地図と縦断面図でたどる非公式のウェブ地図です。MapLibre GL JS のカスタムレイヤーで地形を描き、deck.gl で線路と選択地点を重ねています。
+品川から名古屋までの6駅と南アルプスの高低差を、立体地図と縦断面図でたどる非公式のウェブ地図です。MapLibre GL JS のカスタムレイヤーで地形を描き、deck.gl で線路と選択地点を重ねています。タッチ端末の立体・断面・真上では、駅名と同じ座標変換で路線を Canvas 2D に描き、追加の WebGL コンテキストを使いません。
 
 ![品川から名古屋までの地形と縦断面図](docs/overview.png)
 

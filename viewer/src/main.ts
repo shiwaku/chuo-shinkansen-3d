@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { WebMercatorViewport } from '@deck.gl/core'
 import { atKm, position, lengthKm, route, stations } from './route'
 import { createOverlay } from './layers'
+import { screenRoute } from './screen-route'
 import { profile } from './profile'
 import { terrain } from './terrain'
 import { setupExports, local } from './exports'
@@ -132,6 +133,26 @@ window.addEventListener('hashchange', () => {
 })
 const map = initMap()
 let railway: ReturnType<typeof createOverlay> | undefined
+let screenRail: ReturnType<typeof screenRoute> | undefined
+let useScreen = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
+
+function switchToScreen() {
+  if (isOnlineMap() || screenRail) return
+  useScreen = true
+  if (railway) {
+    map.removeControl(railway.overlay)
+    railway = undefined
+  }
+  screenRail = screenRoute(map.getCanvasContainer())
+  screenRail.draw(viewport(), atKm(km), factor(), split)
+}
+
+// A device can reclaim the overlay alone while the terrain stays visible.
+mapEl.addEventListener('webglcontextlost', (event) => {
+  if (event.target instanceof HTMLCanvasElement && event.target.id === 'deckgl-overlay') {
+    queueMicrotask(switchToScreen)
+  }
+}, true)
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
@@ -166,6 +187,7 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 }
 function layoutLabels() {
   const view = viewport()
+  screenRail?.draw(view, atKm(km), factor(), split)
   const small = view.width < 680 || view.height < 245
   const vertical = view.width >= 840 && view.height >= 355
   el('labels').classList.toggle('vertical', vertical)
@@ -241,6 +263,7 @@ function display(distance: number, follow = false) {
   el('rail').textContent = r.toLocaleString('ja-JP')
   stations.forEach((s, i) => labels[i].classList.toggle('selected', d === s.km))
   if (isOnlineMap()) focusPoint(map, point)
+  else if (screenRail) screenRail.draw(viewport(), point, factor(), split)
   else railway?.draw(point, factor(), split)
   const z = model.ground_zoom?.[route.indexOf(point)]
   el('ground').title = z ? 'Mapterhorn Z' + z : 'Mapterhorn'
@@ -334,13 +357,20 @@ function setMode(next: string, resetView = true) {
     map.removeControl(railway.overlay)
     railway = undefined
   }
+  if (online && screenRail) {
+    screenRail.remove()
+    screenRail = undefined
+  }
   el('shade-control').hidden = !online
   el('dem-info').hidden = !online
   showBasemap(map, online, (el('aerial') as HTMLInputElement).checked)
   if (online) paintRail(map, split)
-  if (!online && !railway) {
-    railway = createOverlay()
-    map.addControl(railway.overlay)
+  if (!online && !railway && !screenRail) {
+    if (useScreen) switchToScreen()
+    else {
+      railway = createOverlay()
+      map.addControl(railway.overlay)
+    }
   }
   if (!online && !map.getLayer('terrain')) map.addLayer(terrain(state))
   showStatus()
@@ -430,7 +460,20 @@ map.on('moveend', () => {
 })
 map.on('idle', layoutLabels)
 map.on('move', layoutLabels)
-map.on('webglcontextlost', () => showStatus('描画が中断しました。ページを再読み込みしてください。'))
+// MapLibre restores its style after GPU loss, but custom terrain is not serialized.
+map.on('webglcontextlost', () => {
+  if (!ready) return
+  ready = false
+  pause()
+  el('tools').inert = el('views').inert = el('panel').inert = true
+  showStatus('地図の描画を復旧中です。戻らない場合はページを再読み込みしてください。')
+  map.once('style.load', () => {
+    ready = true
+    const fallback = isOnlineMap() && !canLoadTiles()
+    setMode(fallback ? '3d' : mode, fallback)
+    el('tools').inert = el('views').inert = el('panel').inert = false
+  })
+})
 map.on('resize', () => {
   const current = camera()
   if (overviewCamera?.every((v, i) => Math.abs(v - current[i]) < 0.001)) overview()

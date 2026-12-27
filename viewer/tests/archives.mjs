@@ -117,10 +117,12 @@ try {
   await settle()
   assert.match(await page.locator('#dem-info').innerText(), /Z14 ／/)
   assert.equal(page.url(), detailURL)
+  assert.equal(await distance(), 285.6)
   await page.reload()
   await page.waitForSelector('[data-mode=gsi][aria-pressed="true"]')
   await settle()
   assert.equal(page.url(), detailURL)
+  assert.equal(await distance(), 285.6)
   assert.match(await page.locator('#dem-info').innerText(), /Z14 ／/)
   assert.deepEqual(errors, [])
   console.log(

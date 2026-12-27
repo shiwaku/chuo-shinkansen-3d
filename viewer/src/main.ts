@@ -62,14 +62,15 @@ if (import.meta.env.DEV) {
   el('licenses').textContent = '配布ビルドには使用ライブラリのライセンスが含まれます。'
 }
 const shortScreen = matchMedia('(max-height: 540px) and (orientation: landscape)')
+const compact = matchMedia('(max-height: 540px) and (orientation: landscape), (max-height: 525px)')
 const togglePlot = el('toggle-plot')
 function expandPlot(open: boolean) {
   togglePlot.setAttribute('aria-expanded', String(open))
   el('panel').classList.toggle('collapsed', !open)
   el('plot').hidden = !open
 }
-expandPlot(!shortScreen.matches)
-shortScreen.addEventListener('change', () => expandPlot(!shortScreen.matches))
+expandPlot(!compact.matches)
+compact.addEventListener('change', () => expandPlot(!compact.matches))
 togglePlot.onclick = () => expandPlot(el('plot').hidden)
 
 const chart = profile(el('plot') as HTMLCanvasElement, seek, () => split)
@@ -115,20 +116,51 @@ function initMap() {
     throw e
   }
 }
-function useHashCamera() {
+// Check before MapLibre handles the hash. An unusable camera should fit the
+// whole line, not leave the previous (possibly highly zoomed) camera in place.
+function readView() {
   const params = new URLSearchParams(location.hash.slice(1))
-  return params.has('map') && (params.get('mode') !== 'gsi' || canLoadTiles())
+  const parts = params.get('map')?.split('/') ?? []
+  const [zoom, lat, lng, bearing = 0, pitch = 0] = parts.map(Number)
+  const online = params.get('mode') === 'gsi'
+  const valid = (!online || canLoadTiles()) && parts.length >= 3 && parts.length <= 5 &&
+    parts.every((v) => v.trim() && Number.isFinite(Number(v))) &&
+    zoom >= 5 && zoom <= (online ? 18 : 11) && Math.abs(lat) <= 85.05113 &&
+    Math.abs(lng) <= 180 && Math.abs(bearing) <= 180 && pitch >= 0 && pitch <= 75
+  const raw = params.get('km')?.trim()
+  const distance = Number(raw)
+  // Older detail URLs only recorded the camera centred on the selected sample.
+  const selected = raw && Number.isFinite(distance) && distance >= 0 && distance <= lengthKm
+    ? atKm(distance)[0]
+    : online && zoom >= 14
+      ? route.find((p) => Math.abs(p[1] - lng) < 0.00001 && Math.abs(p[2] - lat) < 0.00001)?.[0]
+      : undefined
+  km = selected ?? start
+  first = selected === undefined
+  if (!valid && params.has('map')) {
+    params.delete('map')
+    history.replaceState(history.state, '', '#' + params)
+  }
+  return valid
 }
-const hasInitialView = useHashCamera()
+function saveSelection() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  const distance = atKm(km)[0].toFixed(1)
+  if (first || params.get('km') === distance) return
+  params.set('km', distance)
+  history.replaceState(history.state, '', '#' + params.toString().replaceAll('%2F', '/'))
+}
+const hasInitialView = readView()
 // Register before MapLibre so an in-page link to Z16 first lifts the 3D zoom limit.
 let ready = false
 window.addEventListener('hashchange', () => {
   if (!ready) return
   const next = hashMode()
+  pause(false)
+  const hasView = readView()
   const hash = location.hash
-  const hasView = useHashCamera()
-  pause()
   if (next !== mode || !hasView) setMode(next, !hasView)
+  else display(km)
   if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
 })
 const map = initMap()
@@ -149,6 +181,9 @@ function switchToScreen() {
 
 // A device can reclaim the overlay alone while the terrain stays visible.
 mapEl.addEventListener('webglcontextlost', (event) => {
+  // Unbind the DEM before MapLibre snapshots the style. Restoring terrain
+  // with the old render textures can produce a black tile grid.
+  if (ready && event.target === map.getCanvas() && isOnlineMap()) map.setTerrain(null)
   if (event.target instanceof HTMLCanvasElement && event.target.id === 'deckgl-overlay') {
     queueMicrotask(switchToScreen)
   }
@@ -275,17 +310,20 @@ function display(distance: number, follow = false) {
       map.jumpTo({ center: [lng, lat] })
   }
 }
-function pause() {
+function pause(save = true) {
+  if (playing && save) saveSelection()
   playing = false
   cancelAnimationFrame(frame)
   el('play').textContent = '▶'
   el('play').setAttribute('aria-label', '再生')
 }
-function seek(d: number) {
+function seek(d: number, commit = true) {
   first = false
-  pause()
+  pause(false)
   display(d, true)
+  if (commit) saveSelection()
 }
+window.addEventListener('pagehide', saveSelection)
 function tick(now: number) {
   if (!playing) return
   // At Z16 the screen may be only a few hundred metres wide. Avoid
@@ -375,7 +413,16 @@ function setMode(next: string, resetView = true) {
   if (!online && !map.getLayer('terrain')) map.addLayer(terrain(state))
   showStatus()
   if (resetView) overview()
-  else overviewCamera = undefined
+  else {
+    // MapLibre rounds zoom to hundredths. Recognise a restored full view
+    // so it continues to fit on rotation, while preserving manual zooms.
+    const options = overviewOptions()
+    const [lng, lat] = options.center as [number, number]
+    const full = [lng, lat, options.zoom!, 0, options.pitch!]
+    const current = camera()
+    overviewCamera = full.every((v, i) => Math.abs(v - current[i]) < (i === 2 ? 0.0051 : 0.0001))
+      ? current : undefined
+  }
   // MapLibre maintains the named camera hash, including any sibling parameters.
   const params = new URLSearchParams(location.hash.slice(1))
   if (params.get('mode') !== mode) {
@@ -411,6 +458,7 @@ map.on('load', () => {
     if (!isOnlineMap()) setMode('gsi')
     pause()
     first = false
+    saveSelection()
     const [, lon, lat] = atKm(km)
     map.jumpTo({ center: [lon, lat], zoom: maximum, pitch: 40, bearing: 0 })
   }
@@ -459,6 +507,7 @@ async function showLevel() {
   } catch {
     if (token === sequence) el('dem-info').textContent = '標高タイルを取得できません'
   }
+  if (token === sequence && ready) layoutLabels()
 }
 map.on('moveend', () => {
   if (isOnlineMap()) showStatus()

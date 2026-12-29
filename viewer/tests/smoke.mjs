@@ -92,6 +92,10 @@ try {
   assert.equal(geo.features.length, 7)
   const model = JSON.parse(await readFile('../data/' + (local ? 'local' : 'model') + '.json'))
   assert.deepEqual(
+    csv.split('\r\n').slice(1).map((row) => row.split(',', 5).map(Number)),
+    model.route.map((p) => p.slice(0, 5))
+  )
+  assert.deepEqual(
     geo.features[0].geometry.coordinates,
     model.route.map((p) => p.slice(1, 3))
   )

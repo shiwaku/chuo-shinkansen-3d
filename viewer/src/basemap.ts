@@ -1,4 +1,4 @@
-import { shadeTerrarium } from './relief.js'
+import { shadeTerrarium, tileMargin } from './relief.js'
 import * as ml from 'maplibre-gl'
 import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import { Protocol } from 'pmtiles'
@@ -36,21 +36,87 @@ function load(z: number, x: number, y: number): Promise<Tile> {
   return task
 }
 
+function tileContext(size = 512) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  return canvas.getContext('2d')!
+}
+
+// Decode neighbouring tiles once per viewport. The small bitmap cache is
+// separate from the compressed archive cache (about 1 MiB per decoded tile).
+const decoded = new Map<Blob, Promise<ImageBitmap>>()
+function bitmap(blob: Blob) {
+  let task = decoded.get(blob)
+  if (!task) {
+    task = createImageBitmap(blob, { colorSpaceConversion: 'none' })
+    decoded.set(blob, task)
+    task.catch(() => decoded.delete(blob))
+    if (decoded.size > 12) decoded.delete(decoded.keys().next().value!)
+  }
+  return task
+}
+
+// Differentiate once on the native DEM, before splitting a parent among
+// multiple children. Repeated elevations would create artificial terraces.
+async function shadedTile(blob: Blob, level: number, x: number, y: number) {
+  const size = 512 + 2 * tileMargin
+  const ctx = tileContext(size)
+  const center = await bitmap(blob)
+  ctx.drawImage(center, tileMargin, tileMargin)
+  // Reuse only same-level neighbours already requested by the map. A missing
+  // margin stays transparent and triggers one-sided slopes, never a sea wall.
+  const pending: Promise<void>[] = []
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue
+      const neighbour = cache.get([level, x + dx, y + dy].join('/'))
+      if (!neighbour) continue
+      pending.push(
+        neighbour.then(async (tile) => {
+          if (tile.level !== level) return
+          const image = await bitmap(tile.blob)
+          ctx.drawImage(image, tileMargin + dx * 512, tileMargin + dy * 512)
+        })
+      )
+    }
+  }
+  await Promise.allSettled(pending)
+  const image = ctx.getImageData(0, 0, size, size)
+  shadeTerrarium(image.data, level, y, size)
+  const result = tileContext()
+  result.putImageData(image, -tileMargin, -tileMargin)
+  return result.canvas
+}
+
+const parents = new Map<Blob, Promise<HTMLCanvasElement>>()
 ml.addProtocol('chuo', async ({ url }, controller) => {
   const [, kind, z, x, y] = /^chuo:\/\/(shade|dem)\/(\d+)\/(\d+)\/(\d+)/.exec(url)!
   const { blob, level } = await load(+z, +x, +y)
   controller.signal.throwIfAborted()
-  if (kind === 'dem' && level === +z) return { data: await blob.arrayBuffer() }
-  const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' })
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
-  const ctx = canvas.getContext('2d')!
   const scale = 2 ** (+z - level)
-  // Crop the corresponding sub-tile when the DEM is missing at this level.
-  // Nearest sampling preserves channel carries in the encoded elevations.
-  ctx.imageSmoothingEnabled = false
+  let source: HTMLCanvasElement | ImageBitmap
+  if (kind === 'shade') {
+    let task = parents.get(blob)
+    if (!task) {
+      task = shadedTile(blob, level, Math.floor(+x / scale), Math.floor(+y / scale))
+      if (scale > 1) {
+        parents.set(blob, task)
+        task.catch(() => parents.delete(blob))
+        if (parents.size > 8) parents.delete(parents.keys().next().value!)
+      }
+    }
+    source = await task
+    controller.signal.throwIfAborted()
+    if (scale === 1) return { data: await createImageBitmap(source) }
+  } else {
+    if (scale === 1) return { data: await blob.arrayBuffer() }
+    source = await bitmap(blob)
+  }
+  const ctx = tileContext()
+  // Only interpolate finished colours. Encoded heights require nearest sampling.
+  ctx.imageSmoothingEnabled = kind === 'shade'
   ctx.drawImage(
-    bitmap,
+    source,
     ((+x % scale) * 512) / scale,
     ((+y % scale) * 512) / scale,
     512 / scale,
@@ -60,13 +126,7 @@ ml.addProtocol('chuo', async ({ url }, controller) => {
     512,
     512
   )
-  bitmap.close()
-  if (kind === 'shade') {
-    const image = ctx.getImageData(0, 0, 512, 512)
-    shadeTerrarium(image.data, +z, +y)
-    ctx.putImageData(image, 0, 0)
-  }
-  return { data: await createImageBitmap(canvas) }
+  return { data: await createImageBitmap(ctx.canvas) }
 })
 
 export async function centerLevel(map: ml.Map) {

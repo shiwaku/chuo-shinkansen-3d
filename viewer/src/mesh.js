@@ -1,5 +1,5 @@
 // Shared terrain and north-side cut for the map and GLB export.
-import { coastDistance, tint, water } from './relief.js'
+import { coastDistance, shadeGrid } from './relief.js'
 import data from '#model'
 import grid from '../../data/terrain.json'
 
@@ -41,23 +41,10 @@ export function terrainHeight(lng, lat) {
   return i >= 0 && i < W && j >= 0 && j < H ? Math.max(0, dem[j * W + i]) : 0
 }
 
+// Only shade vertices used by the first view. A full grid is reusable for
+// every resolution, including interpolated cross sections and GLB exports.
 const colors = new Uint8ClampedArray(W * H * 3)
-function colorGrid() {
-  const distance = coastDistance(dem, W)
-  for (let j = 0; j < H; j++) {
-    for (let i = 0; i < W; i++) {
-      const n = i + W * j,
-        h = dem[n]
-      if (h <= 0) water(colors, n * 3, distance[n] * spacingM)
-      else {
-        const dx = (dem[n + (i < W - 1 ? 1 : 0)] - dem[n - (i ? 1 : 0)]) / spacingM
-        const dy = (dem[n + (j < H - 1 ? W : 0)] - dem[n - (j ? W : 0)]) / spacingM
-        tint(colors, n * 3, h, dx, dy)
-      }
-    }
-  }
-}
-colorGrid()
+let colorStep = Infinity
 
 // Keep all perimeter walls during camera movement, reducing only the top grid.
 function indices(rows, stride = 1, columns = W) {
@@ -89,6 +76,11 @@ function indices(rows, stride = 1, columns = W) {
 }
 
 function surface(cut, sample = 1) {
+  const needed = cut ? 1 : sample
+  if (needed < colorStep) {
+    shadeGrid(colors, dem, W, spacingM, coastDistance(dem, W), needed)
+    colorStep = needed
+  }
   const columns = (W - 1) / sample + 1
   const interval = step * sample
   // The north-side section ends exactly on the route at both resolutions.
@@ -110,17 +102,19 @@ function surface(cut, sample = 1) {
     for (let j = 0; j < rows; j++) {
       const q = i * rows + j
       const y = cut ? lerp(-62, edge, j / (rows - 1)) : j * interval - 62
-      const v = (y + 62) / step,
-        r = Math.min(H - 2, Math.floor(v)),
-        f = v - r
+      const v = cut ? (y + 62) / step : j * sample
+      const r = Math.floor(v)
+      const f = v - r
       const n = i * sample + r * W
-      let h = lerp(dem[n], dem[n + W], f)
+      let h = f ? lerp(dem[n], dem[n + W], f) : dem[n]
       if (onRoute && j === rows - 1) h = lerp(a[3], b[3], t)
       X[q] = x
       Y[q] = y
       Z[q] = Math.max(0, h) / 1000
-      for (let k = 0; k < 3; k++)
-        RGB[q * 3 + k] = lerp(colors[n * 3 + k], colors[(n + W) * 3 + k], f)
+      for (let k = 0; k < 3; k++) {
+        const c = colors[n * 3 + k]
+        RGB[q * 3 + k] = f ? lerp(c, colors[(n + W) * 3 + k], f) : c
+      }
     }
   }
   const border = []
@@ -147,6 +141,6 @@ function surface(cut, sample = 1) {
     side(a, -3.4, bottom)
     side(b, -3.4, bottom)
   }
-  return { X, Y, Z, RGB, F: indices(rows, 1, columns), rows, columns }
+  return { X, Y, Z, RGB, F: indices(rows, 1, columns), rows, columns, cut }
 }
 export { surface, indices, spacingM, coords, along, stations }

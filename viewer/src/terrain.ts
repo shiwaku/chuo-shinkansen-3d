@@ -36,11 +36,30 @@ function program(gl: WebGL2RenderingContext) {
   return result
 }
 
-function upload(gl: WebGL2RenderingContext, { X, Y, Z, RGB, F, rows, columns }: ReturnType<typeof surface>) {
+function upload(gl: WebGL2RenderingContext, mesh: ReturnType<typeof surface>) {
+  const { X, Y, Z, RGB, F, rows, columns, cut } = mesh
   const vao = gl.createVertexArray()
   gl.bindVertexArray(vao)
   const points = new Float32Array(3 * X.length)
-  for (let i = 0; i < X.length; i++) {
+  // Mercator Y and the vertical scale depend only on latitude. On the
+  // rectangular grid project each row once instead of every coloured vertex.
+  let i = 0
+  if (!cut) {
+    const latitudes = Array.from({ length: rows }, (_, j) =>
+      MercatorCoordinate.fromLngLat([0, 35.37 - Y[j] / 110.95], 1000)
+    )
+    for (let col = 0; col < columns; col++) {
+      const x = MercatorCoordinate.fromLngLat([138.31 + X[i] / 90.87, 0]).x
+      for (const p of latitudes) {
+        points[3 * i] = x
+        points[3 * i + 1] = p.y
+        points[3 * i + 2] = p.z * Z[i]
+        i++
+      }
+    }
+  }
+  // Cross sections and perimeter walls do not lie on regular rows.
+  for (; i < X.length; i++) {
     const p = MercatorCoordinate.fromLngLat(
       [138.31 + X[i] / 90.87, 35.37 - Y[i] / 110.95],
       Z[i] * 1000

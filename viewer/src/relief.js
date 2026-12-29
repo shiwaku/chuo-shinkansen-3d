@@ -27,13 +27,114 @@ const palette = Array.from({ length: 3777 }, (_, h) => {
   return [1, 2, 3].map((k) => a[k] + ((b[k] - a[k]) * (h - a[0])) / (b[0] - a[0]))
 })
 
-// Lighting from the northwest. Gradients are eastward and southward.
-export function tint(out, offset, h, dx, dy) {
-  const c = palette[Math.min(3776, Math.max(0, Math.round(h)))]
-  const light = (0.78 + 0.47 * dx + 0.39 * dy) / Math.sqrt(1 + dx * dx + dy * dy)
-  const shade = 0.43 + 0.74 * light
-  const highlight = Math.max(0, shade - 1) * 110
-  for (let k = 0; k < 3; k++) out[offset + k] = c[k] * shade + highlight
+// Mark, USGS OFR 92-422, https://pubs.usgs.gov/of/1992/of92-422/
+// East/south gradients. Project the surface normal onto four lights at 30°
+// and weight by sin²(aspect - azimuth) using the broader slope (ax, ay).
+const horizontal = Math.sqrt(3) / 2
+const diagonal = horizontal * Math.SQRT1_2
+export function hillshade(dx, dy, ax = dx, ay = dy) {
+  const sw = Math.max(0, 0.5 + diagonal * (dx - dy))
+  const w = Math.max(0, 0.5 + horizontal * dx)
+  const nw = Math.max(0, 0.5 + diagonal * (dx + dy))
+  const n = Math.max(0, 0.5 + horizontal * dy)
+  const length2 = ax * ax + ay * ay
+  const light = length2
+    ? ((ax + ay) ** 2 * sw + 2 * ay * ay * w + (ax - ay) ** 2 * nw + 2 * ax * ax * n) /
+      (4 * length2)
+    : (sw + w + nw + n) / 4
+  return light / Math.sqrt(1 + dx * dx + dy * dy) - 0.5
+}
+
+const shadow = [26, 48, 76]
+const sun = [255, 248, 217]
+export function tint(out, offset, h, dx, dy, ax = dx, ay = dy, ridge = 0) {
+  const color = palette[Math.min(3776, Math.max(0, Math.round(h)))]
+  // Increase contrast on gentle slopes and roll off highlights on steep ones.
+  const gain = 1.7 + 2.4 / (1 + 16 * (dx * dx + dy * dy))
+  const contrast = gain * (1.45 * hillshade(dx, dy, ax, ay) + 0.85 * ridge)
+  const tone = contrast / Math.sqrt(1 + contrast * contrast)
+  const target = tone < 0 ? shadow : sun
+  const amount = Math.abs(tone) * (tone < 0 ? 0.86 : 0.92)
+  for (let k = 0; k < 3; k++) out[offset + k] = color[k] + amount * (target[k] - color[k])
+}
+
+// Separable 1:4:6:4:1 filter for lighting only. Never blend water or
+// missing elevations into land. Reduce smoothing on grids coarser than 32 m.
+function smooth(dem, width, strength) {
+  const height = dem.length / width
+  function pass(src, stride, mx, my) {
+    const result = new Float32Array(src)
+    for (let y = my; y < height - my; y++) {
+      const end = (y + 1) * width - mx
+      for (let i = y * width + mx; i < end; i++) {
+        const h = src[i]
+        if (!(h > 0)) continue
+        const a = src[i - 2 * stride], b = src[i - stride]
+        const c = src[i + stride], d = src[i + 2 * stride]
+        if (a > 0 && b > 0 && c > 0 && d > 0)
+          result[i] = h + (a + d + 4 * (b + c) - 10 * h) * (strength / 16)
+      }
+    }
+    return result
+  }
+  return pass(pass(dem, 1, 2, 0), width, 0, 2)
+}
+
+// Both vertex RGB and Terrarium RGBA use the original elevation for colour.
+// The broad slope looks up to six cells away, plus two for the filter.
+const maxRadius = 6
+export const tileMargin = maxRadius + 2
+export function shadeGrid(out, dem, width, spacing, coast, sample = 1) {
+  const height = dem.length / width
+  const channels = out.length / dem.length
+  const grid = smooth(dem, width, Math.min(1, 32 / spacing))
+  const radius = Math.max(3, Math.min(maxRadius, Math.round(250 / spacing)))
+  const half = 0.5 / spacing
+  // Sample only the output. Even a coarse preview uses the native slopes.
+  for (let y = 0; y < height; y += sample) {
+    const ry = Math.min(radius, y, height - y - 1)
+    for (let x = 0; x < width; x += sample) {
+      const i = y * width + x
+      const h = dem[i]
+      if (!(h > 0)) {
+        if (h <= 0) water(out, i * channels, coast ? coast[i] * spacing : 10500)
+        continue
+      }
+      const rx = Math.min(radius, x, width - x - 1)
+      const center = grid[i]
+      const left = x > 0 ? grid[i - 1] : 0
+      const right = x + 1 < width ? grid[i + 1] : 0
+      const up = y > 0 ? grid[i - width] : 0
+      const down = y + 1 < height ? grid[i + width] : 0
+      const dx = slope(left, center, right) * half
+      const dy = slope(up, center, down) * half
+      let ax = dx,
+        ay = dy,
+        ridge = 0
+      // Shorten each baseline near a boundary, keeping the other axis intact.
+      if (rx) {
+        const l = grid[i - rx], r = grid[i + rx]
+        if (l > 0 && r > 0) {
+          ax = (r - l) * half / rx
+          ridge += (2 * center - l - r) / rx
+        }
+      }
+      if (ry) {
+        const u = grid[i - ry * width], d = grid[i + ry * width]
+        if (u > 0 && d > 0) {
+          ay = (d - u) * half / ry
+          ridge += (2 * center - u - d) / ry
+        }
+      }
+      tint(out, i * channels, h, 0.7 * dx + 0.3 * ax, 0.7 * dy + 0.3 * ay, ax, ay, ridge * half / 2)
+    }
+  }
+}
+
+// Twice the rise per cell. Use a one-sided difference at water or missing data.
+function slope(a, h, b) {
+  if (a > 0) return b > 0 ? b - a : 2 * (h - a)
+  return b > 0 ? 2 * (b - h) : 0
 }
 
 // Two-pass distance to land, in grid cells. Coastal tint is not bathymetry.
@@ -70,22 +171,13 @@ export function water(out, offset, metres) {
   out[offset + 2] = 242 + 8 * t
 }
 // Differentiate *decoded heights*, never blend the raw RGB encoding into a map.
-export function shadeTerrarium(px, z, tileY) {
-  const heights = new Float32Array(512 * 512)
+export function shadeTerrarium(px, z, tileY, width = 512) {
+  const heights = new Float32Array(px.length / 4)
   for (let i = 0; i < heights.length; i++)
-    heights[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768
+    heights[i] = px[i * 4 + 3] === 255
+      ? px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768
+      : NaN
   const spacing =
     40075016.686 / (512 * 2 ** z * Math.cosh(Math.PI * (1 - (2 * (tileY + 0.5)) / 2 ** z)))
-  for (let i = 0; i < heights.length; i++) {
-    const col = i % 512,
-      row = i >> 9
-    const left = Math.min(col, 2),
-      right = Math.min(511 - col, 2)
-    const up = Math.min(row, 2),
-      down = Math.min(511 - row, 2)
-    const dx = (heights[i + right] - heights[i - left]) / ((right + left) * spacing)
-    const dy = (heights[i + 512 * down] - heights[i - 512 * up]) / ((down + up) * spacing)
-    if (heights[i] <= 0) water(px, i * 4, 10500)
-    else tint(px, i * 4, heights[i], dx, dy)
-  }
+  shadeGrid(px, heights, width, spacing)
 }

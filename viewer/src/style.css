@@ -1301,3 +1301,104 @@ dialog button {
     width: 33px;
   }
 }
+
+/* Route comparison shares the geology switch and never handles map picks. */
+#geology .short-title {
+  display: none;
+}
+#geology-options h3 {
+  font-size: 14px;
+  margin: 1em 0 0;
+}
+#geology-options p {
+  margin: 0.5em 0;
+}
+#geology-lines .tokaido {
+  --trace: #ffd35c;
+  stroke: #40321d;
+}
+#geology-lines .tokaido use {
+  stroke-dasharray: 8.4 5;
+}
+#comparison-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 2px 6px;
+  background: var(--haze);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#comparison-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+#comparison-key .projection-note {
+  color: var(--muted);
+  font-weight: 400;
+}
+#comparison-key i,
+.tokaido i {
+  display: inline-block;
+  width: 32px;
+  height: 6px;
+  flex: none;
+}
+.tokaido i {
+  border: 1px solid #40321d;
+  background: repeating-linear-gradient(90deg, #ffd35c 0 8.4px, #40321d 8.4px 13.4px);
+}
+.linear-key i {
+  border: 1px solid white;
+  background: linear-gradient(90deg, #de267b 50%, #1156ae 50%);
+}
+body:has(#line-style[aria-pressed='false']) .linear-key i {
+  background: #df304e;
+}
+#hide-tokaido {
+  width: 30px;
+  min-height: 27px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+}
+body:has(#tokaido:checked) #geology {
+  background: var(--tint);
+}
+@media (max-width: 800px) {
+  #comparison-key a {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #geology .wide-title {
+    display: none;
+  }
+  #geology .short-title {
+    display: inline;
+  }
+  #comparison-key {
+    gap: 8px;
+    font-size: 11px;
+  }
+  #comparison-key .projection-note {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #comparison-key i {
+    width: 24px;
+  }
+}
+
+.place.tokaido-stop {
+  color: #402f10;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  -webkit-text-stroke: 3px #fff3bd;
+  text-shadow: 0 1px 3px #fff;
+}

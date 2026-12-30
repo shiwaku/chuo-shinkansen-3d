@@ -109,10 +109,11 @@ export function upload(
 export function terrain(state: {
   cut: boolean
   flat: boolean
+  compare: boolean
   height: number
 }): CustomLayerInterface {
   let shader: WebGLProgram, model: ReturnType<typeof upload> | undefined
-  let moving: () => boolean, cut: boolean
+  let moving: () => boolean, cut: boolean, extended: boolean
   let sample = 1
   let sampling: () => number
   return {
@@ -129,11 +130,13 @@ export function terrain(state: {
     },
     render(gl, { defaultProjectionData }) {
       const next = model && moving() ? sample : sampling()
-      if (!model || cut !== state.cut || next !== sample) {
+      const compare = state.compare && !state.cut
+      if (!model || cut !== state.cut || next !== sample || extended !== compare) {
         model?.remove()
         cut = state.cut
         sample = next
-        model = upload(gl, surface(cut, sample))
+        extended = compare
+        model = upload(gl, surface(cut, sample, extended))
       }
       gl.useProgram(shader)
       gl.uniformMatrix4fv(

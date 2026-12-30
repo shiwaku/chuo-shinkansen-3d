@@ -28,8 +28,8 @@
         <small>品川 → 名古屋　285.6 km</small>
       </div>
       <div class="spacer"></div>
-      <button id="geology" aria-haspopup="dialog" aria-controls="geology-options">
-        地質<span class="geo-scale">概略</span>
+      <button id="geology" aria-haspopup="dialog" aria-controls="geology-options" aria-label="路線と地質の比較">
+        <b class="wide-title">路線・地質</b><b class="short-title">重ねる</b><span class="geo-scale">概略</span>
         <span class="istl" hidden><i></i><span>糸静線</span></span>
         <span class="mtl" hidden><i></i><span>中央構造線</span></span>
         <span class="geo-limit">Z10以下</span>
@@ -40,11 +40,20 @@
         <svg viewBox="0 0 24 24"><path d="M12 3V16M7 11L12 16L17 11M4 16V21H20V16" /></svg>保存
       </button>
     </header>
+    <div id="comparison-key" hidden>
+      <span class="linear-key"><i></i>リニア（概略）</span>
+      <span class="tokaido"><i></i>東海道新幹線</span>
+      <span class="projection-note">破線は地表に投影</span>
+      <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html"
+        target="_blank" rel="noopener">国土交通省「国土数値情報（鉄道データ）」を加工</a>
+      <button id="hide-tokaido" aria-label="東海道新幹線を非表示にする" title="比較を終了">×</button>
+    </div>
     <main>
       <div id="map" aria-label="中央新幹線の3D地形図"></div>
       <svg id="geology-lines" width="100%" height="100%" aria-hidden="true">
         <g class="istl"><path id="istl-line" /><use href="#istl-line" /></g>
         <g class="mtl"><path id="mtl-line" /><use href="#mtl-line" /></g>
+        <g class="tokaido"><path id="tokaido-line" /><use href="#tokaido-line" /></g>
       </svg>
       <div id="labels"></div>
       <div id="tools" class="glass">
@@ -154,13 +163,21 @@
     </section>
     <dialog id="geology-options" aria-labelledby="geology-title">
       <form method="dialog">
-        <h2 id="geology-title">地質構造線の概略</h2>
+        <h2 id="geology-title">路線と地質の比較</h2>
         <button>閉じる ×</button>
       </form>
+      <h3>路線の比較</h3>
+      <label class="tokaido"><input type="checkbox" id="tokaido" autocomplete="off" /><i></i>東海道新幹線（品川〜名古屋）</label>
+      <p>リニアの概略ルートに、東海道新幹線を黄色の破線で重ねます。破線は地表に沿って描き、実際の線路標高は示しません。断面でも、取り除いた南側の地表に相当する位置に破線を残します。</p>
+      <p>駅選択・縦断面図・再生・詳細地形・保存の対象はリニアです。</p>
+      <p class="notice">東海道新幹線は国土交通省
+        <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html">「国土数値情報（鉄道データ）」2025年度版</a>
+        （<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>）を加工し、品川駅から名古屋駅までを抽出しました。</p>
+      <h3>地質構造線の概略</h3>
       <p>南アルプス周辺の地質境界を示します。活断層の分布や地下の断層面は示していません。</p>
       <label class="istl"><input type="checkbox" id="istl" /><i></i>糸魚川－静岡構造線（糸静線）</label>
       <label class="mtl"><input type="checkbox" id="mtl" /><i></i>中央構造線</label>
-      <p>立体・断面・真上・淡色地図でズーム10以下のときに表示します。断面では概略路線の北側だけを示します。詳細地形と保存データには含みません。</p>
+      <p>地質構造線は立体・断面・真上・淡色地図でズーム10以下のときに表示します。断面では概略路線の北側だけを示します。詳細地形と保存データには含みません。</p>
       <p class="notice">産総研地質調査総合センター
         <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08057_2025_D-L.pdf#page=158">大河原地域の地質</a>・
         <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf#page=112">南部地域の地質</a>、
@@ -185,6 +202,9 @@
         <a href="https://mapterhorn.com/attribution/">Mapterhorn Terrain と原典一覧</a>
         を使用。全体表示と全域GLBは約125 m間隔の格子です。立体・断面・真上の「最高解像度」では選択地点の約1 km四方を表示し、詳細GLBも保存できます。淡色地図では選択地点をZ16に拡大します。どちらもZ16がない場合は取得できる親タイルを使います。格子間隔は測量精度を示しません。縦断面の地表標高はZ14〜16から抽出しています。
       </p>
+      <p>東海道新幹線の比較線は、国土交通省
+        <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html">「国土数値情報（鉄道データ）」2025年度版</a>
+        （<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>）から、品川駅〜名古屋駅を切り出して地表に投影しています。基準日は2025年12月31日です。</p>
       <p id="fuji-reference">
         縦断面図の上の破線は「富士山 3,776 m（路線外・参考）」の高さです。
         <a href="https://www.gsi.go.jp/KOKUJYOHO/MOUNTAIN/todofuken.pdf">国土地理院「都道府県の最高地点」</a>
@@ -212,6 +232,7 @@
       <p>
         全域GLBは約125 m間隔で、現在の高さ倍率を反映します。詳細地形では選択地点の周囲約1 km四方を最大Z16で取得し、倍率を別に調整して保存できます。断面では路線の北側を保存します。水平1単位は1 kmです。CSV と GeoJSON は強調前の値です。
       </p>
+      <p id="comparison-export" hidden>東海道新幹線の比較線と南側に追加した地形は保存データに含まれません。</p>
       <div class="buttons">
         <button id="glb" class="primary">全域GLB</button>
         <button id="open-detail">詳細地形・GLB</button><button id="csv">CSV</button

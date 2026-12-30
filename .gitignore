@@ -6,6 +6,8 @@
 /data/*
 !/data/model.json
 !/data/terrain.json
+!/data/terrain-south.json
+!/data/tokaido.json
 /viewer/dist-local/
 node_modules/
 dist/

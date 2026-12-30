@@ -1,5 +1,6 @@
 import type { WebMercatorViewport } from '@deck.gl/core'
 import { terrainHeight } from './mesh.js'
+import tokaido from '../../data/tokaido.json'
 
 export type Box = { x: number; y: number; w: number; h: number }
 export function overlaps(boxes: Box[], x: number, y: number, w: number, h: number) {
@@ -9,10 +10,16 @@ export function overlaps(boxes: Box[], x: number, y: number, w: number, h: numbe
 }
 
 // Approximate label anchors, not boundaries. Prefer the relief before minor labels.
-const places: [string, number, number, 'range' | 'peak' | 'pref' | 'bay'][] = [
+type Place = [string, number, number, 'range' | 'peak' | 'pref' | 'bay' | 'tokaido-stop']
+const stops = tokaido.stations.slice(1, -1).map(([name, index]): Place => {
+  const [lon, lat] = tokaido.coordinates[Number(index)]
+  return [String(name), lon, lat, 'tokaido-stop']
+})
+const places: Place[] = [
   ['富士山', 138.73, 35.3666, 'peak'],
   ['南アルプス', 138.11, 35.64, 'range'],
   ['中央アルプス', 137.79, 35.71, 'range'],
+  ...stops,
   ['駿河湾', 138.58, 34.98, 'bay'],
   ['相模湾', 139.38, 35.12, 'bay'],
   ['東京湾', 139.85, 35.49, 'bay'],
@@ -33,24 +40,28 @@ export function placeNames(container: HTMLElement) {
     node.textContent = name
     node.hidden = true
     container.append(node)
-    return { lon, lat, kind, node, alt: terrainHeight(lon, lat) }
+    const landmark = ['熱海', '静岡', '浜松', '豊橋'].includes(name)
+    return { lon, lat, kind, node, landmark, alt: terrainHeight(lon, lat) }
   })
-  return (view: WebMercatorViewport, boxes: Box[], factor: number, mode: string) => {
+  return (view: WebMercatorViewport, boxes: Box[], factor: number, mode: string, compare: boolean) => {
     const small = view.width < 680
-    for (const { lon, lat, alt, kind, node } of items) {
+    for (const { lon, lat, alt, kind, node, landmark } of items) {
+      const stop = kind === 'tokaido-stop'
       const range = kind === 'range'
       const region = kind === 'pref' || kind === 'bay'
       node.hidden =
         mode === 'gsi' ||
-        (mode === 'cut' && !range) ||
+        (mode === 'cut' && !range && !stop) ||
+        (stop && (!compare || (!landmark && view.zoom < 8))) ||
         (region && (view.zoom > 9 || small)) ||
         (small && range && view.zoom < 7)
       if (node.hidden) continue
-      const [cx, cy] = view.project([lon, lat, alt * factor])
+      const ground = stop ? terrainHeight(lon, lat, true, true) : alt
+      const [cx, cy] = view.project([lon, lat, ground * factor])
       const w = node.offsetWidth,
         h = node.offsetHeight
       const x = cx - w / 2
-      const candidates = kind === 'peak' ? [-h - 4, 6] : [-h / 2, -h - 3, 4]
+      const candidates = stop ? [9, -h - 9] : kind === 'peak' ? [-h - 4, 6] : [-h / 2, -h - 3, 4]
       const y = candidates
         .map((d) => cy + d)
         .find(

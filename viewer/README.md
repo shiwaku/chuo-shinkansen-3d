@@ -59,7 +59,7 @@ flowchart TD
 | `src/terrain.ts` | メッシュを Web Mercator 座標に変換し、WebGL 2 で描画 |
 | `src/layers.ts` | deck.gl の PathLayer と ScatterplotLayer で地下の線路も透視表示 |
 | `src/screen-route.ts` | タッチ端末と路線用 WebGL の中断時に駅ラベルと同じ投影で路線を描画 |
-| `src/profile.ts` | 縦断面図を Canvas で描画し、選択地点を地図と同期 |
+| `src/profile.ts` | 縦断面図と富士山の参考標高に同じ縦軸を使用。路線の Canvas だけで距離を選択 |
 | `src/exports.ts`、`src/glb.js` | 路線データ、地形モデル、出典の保存 |
 | `scripts/check-data.mjs` | 公開ビルドの前に駅数、標本数、位置、標高格子のサイズを検査 |
 | `scripts/standalone.mjs` | 出典の埋め込み、単体 HTML と公開版のサービスワーカー生成 |
@@ -75,7 +75,7 @@ Node.js 24 を用意し、`viewer/` で `npm ci` を実行します。
 | `npm run dev` | Vite の開発サーバー。サービスワーカーは登録しない |
 | `npm run build` | 公開用データの検査、型検査、`dist/` とリポジトリ直下の単体 HTML を生成 |
 | `npm run preview` | 生成した配布版を localhost で配信。PWA の登録・更新を確認 |
-| `npm run check:terrain` | Node.js のみで4方向陰影、タイルの取得と中止、詳細GLB、構造線を検査 |
+| `npm run check:terrain` | Node.js のみで縦断面図・富士山の縮尺、4方向陰影、タイルの取得と中止、詳細GLB、構造線を検査 |
 | `npm test` | Chrome を起動してビルド済みの公開版で[自動テスト一式](../docs/verification.md)を実行 |
 
 [standalone.mjs](scripts/standalone.mjs) は公開版の HTML にマニフェストとアイコンを設定し、ビルドで決まったファイル名とバージョンを [worker.js](scripts/worker.js) に埋め込みます。URL は配信先のサブディレクトリを基準に解決します。キャッシュはサイトのスコープとビルド内容ごとに分かれ、更新時に同じスコープの旧版を削除します。

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "node scripts/check-data.mjs && tsc --noEmit && vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
-    "check:terrain": "node tests/relief.mjs && node tests/tiles.mjs && node tests/detail.mjs && node tests/geology.mjs",
+    "check:terrain": "node tests/profile.mjs && node tests/relief.mjs && node tests/tiles.mjs && node tests/detail.mjs && node tests/geology.mjs",
     "test": "npm run check:terrain && node tests/smoke.mjs && node tests/modes.mjs && node tests/mobile.mjs",
     "build:local": "tsc --noEmit && vite build --mode localdata && node scripts/standalone.mjs --local"
   },

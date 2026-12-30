@@ -581,9 +581,41 @@ pre {
 .green:before {
   background: linear-gradient(90deg, #7eb34e, #c9944c);
 }
-#plot {
+#profile-row {
+  display: flex;
   margin-top: 5px;
+}
+.collapsed #profile-row {
+  display: none;
+}
+#plot {
+  min-width: 0;
+  flex: 1 1 0;
   border-radius: 4px;
+}
+#fuji {
+  display: none;
+}
+@media (min-width: 840px) and (min-height: 541px) {
+  #fuji {
+    display: block;
+    position: relative;
+    flex: 0 0 clamp(124px, 15%, 220px);
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    pointer-events: none;
+  }
+  #fuji-art,
+  #fuji span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+  }
+  #fuji span {
+    bottom: 2px;
+    line-height: 16px;
+  }
 }
 #summary {
   gap: 9px;
@@ -852,8 +884,10 @@ dialog button {
   .red:before {
     display: none;
   }
-  #plot {
+  #profile-row {
     margin-top: 2px;
+  }
+  #plot {
     height: clamp(94px, 17dvh, 166px);
   }
   footer {

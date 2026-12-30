@@ -117,14 +117,36 @@
           <span class="red">線路 <b id="rail"></b> m</span>
         </div>
       </div>
-      <canvas
-        id="plot"
-        tabindex="0"
-        role="slider"
-        aria-label="品川からの距離"
-        aria-valuemin="0"
-        aria-valuemax="285.6"
-      ></canvas>
+      <div id="profile-row">
+        <div id="fuji" aria-hidden="true">
+          <svg id="fuji-art" viewBox="0 0 180 100" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fuji-slope" x2="0" y2="1">
+                <stop stop-color="#305a79" />
+                <stop offset="1" stop-color="#80b0bd" />
+              </linearGradient>
+            </defs>
+            <path d="M90 0H180" stroke="#6393a9" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" />
+            <path fill="url(#fuji-slope)"
+              d="M0 100Q24 91 41 74Q58 57 72 26L83 0H97L109 27Q126 62 141 76Q157 91 180 100Z" />
+            <path fill="#28506d" opacity=".48"
+              d="M90 2L109 27Q126 62 141 76Q157 91 180 100H141L113 73L124 90L102 61L85 91L96 53L89 63Z" />
+            <path fill="#e9f6fc" stroke="#6792ad" stroke-width="1" stroke-linejoin="round"
+              d="M83 0H97L109 27L115 39L103 28L104 38L95 26L90 43L86 30L76 45L78 30L66 39L72 26Z" />
+            <path fill="#c1deef" d="M90 1H96L107 26L112 35L102 26L103 34L95 24L90 40L92 19Z" />
+          </svg>
+          <span>富士山</span>
+        </div>
+        <canvas
+          id="plot"
+          tabindex="0"
+          role="slider"
+          aria-label="品川からの距離"
+          aria-describedby="fuji-reference"
+          aria-valuemin="0"
+          aria-valuemax="285.6"
+        ></canvas>
+      </div>
       <footer>
         <span>駅・路線・縦断面図をクリックして地点を選択　｜　右ドラッグで回転・傾斜</span
         ><span>非公式の模式図です。中間4駅は仮称、線形と標高は概算です。</span>
@@ -162,6 +184,11 @@
         標高は
         <a href="https://mapterhorn.com/attribution/">Mapterhorn Terrain と原典一覧</a>
         を使用。全体表示と全域GLBは約125 m間隔の格子です。立体・断面・真上の「最高解像度」では選択地点の約1 km四方を表示し、詳細GLBも保存できます。淡色地図では選択地点をZ16に拡大します。どちらもZ16がない場合は取得できる親タイルを使います。格子間隔は測量精度を示しません。縦断面の地表標高はZ14〜16から抽出しています。
+      </p>
+      <p id="fuji-reference">
+        縦断面図の上の破線は「富士山 3,776 m（路線外・参考）」の高さです。
+        <a href="https://www.gsi.go.jp/KOKUJYOHO/MOUNTAIN/todofuken.pdf">国土地理院「都道府県の最高地点」</a>
+        による剣ヶ峯の標高を使いました。左の山のイラストは高さだけを地表と同じ縮尺で描き、画面が狭いときは破線だけで比較できます。
       </p>
       <p class="notice"></p>
       <p>

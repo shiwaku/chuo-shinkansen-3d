@@ -2,6 +2,17 @@
 
 [地図を開く](https://shiwaku.github.io/chuo-shinkansen-3d/) ｜ [開発手順](../viewer/README.md) ｜ [引き継ぎ](handover.md)
 
+## 富士山の高さ比較
+
+2026年12月30日、[Issue #3](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) の変更前後で、品川から144.6 kmを選んだ同じ模式線の縦断面図を比較しました。標高は [Mapterhorn Terrain を加工した沿線の地表](data-sources.md#標高と加工物)と[国土地理院の富士山の標高](data-sources.md#富士山の標高)を使っています。
+
+| 想定画面幅 | 変更前 | 変更後 |
+| --- | --- | --- |
+| PC 1,200 px | [![従来のPC用縦断面図](profile/fuji-desktop-old.png)](profile/fuji-desktop-old.png) | [![左に富士山、上に標高の比較線](profile/fuji-desktop-new.png)](profile/fuji-desktop-new.png) |
+| スマートフォン 390 px | [![従来の小画面用縦断面図](profile/fuji-mobile-old.png)](profile/fuji-mobile-old.png) | [![6駅の幅を保って上部に富士山の高さを表示](profile/fuji-mobile-new.png)](profile/fuji-mobile-new.png) |
+
+比較図は縦断面図の描画命令を Node.js で取り出し、SVG を経由して出力しました。実機での表示やフォントの差は未検証です。[数値テスト](../viewer/tests/profile.mjs)では、縦断面図の幅300〜1,350 pxの10通りについて、6駅の位置と目盛り、標高の縮尺、全1,431地点の座標から距離への変換をマウス・タッチの両方の判定幅で確認します。
+
 ## 詳細地形・GLB・地質構造線
 
 2026年12月30日、[詳細地形 #13](https://github.com/shiwaku/chuo-shinkansen-3d/issues/13) と[地質構造線 #4](https://github.com/shiwaku/chuo-shinkansen-3d/issues/4) の実装を Node.js 24、Python とローカルの Mapterhorn アーカイブで確認しました。以下の結果はソースと数値データの検証です。今回追加した画面の目視確認、実機のタッチ操作、オンラインでの取得・ダウンロードは未検証です。

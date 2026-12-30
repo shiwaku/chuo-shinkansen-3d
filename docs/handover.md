@@ -4,13 +4,13 @@
 
 ## 開発を始める前に
 
-初回の候補は [#3 富士山の参考表示](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) です。富士山の山頂は路線から外れています。縦断面図の地表データを変えずに高さを比較できるよう、先に画面案を Issue で相談してください。
+縦断面図の富士山は路線外の参考標高です。地表や線路の標本には含めず、[変更前後の比較図](verification.md#富士山の高さ比較)と同じ縦軸を保ちます。
 
 以下は分担案です。担当者は作業範囲、画面案、テスト方法を Issue に記録し、オーナーは出典の確認、PR のレビュー、マージ、公開を担当します。個人の認証情報は共有しません。
 
 | 登録済みの Issue | 最初に確認すること | 関連ファイル |
 | --- | --- | --- |
-| [#3 富士山の参考表示](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) | 路線外の標高 3,776 m を現行の縦軸とどう比較するか | [profile.ts](../viewer/src/profile.ts)、[places.ts](../viewer/src/places.ts) |
+| [#3 富士山の参考表示](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) | 標高3,776 mの破線と路線の縮尺、狭い画面での6駅の表示 | [profile.ts](../viewer/src/profile.ts)、[places.ts](../viewer/src/places.ts) |
 | [#4 糸魚川－静岡構造線と中央構造線](https://github.com/shiwaku/chuo-shinkansen-3d/issues/4) | 地質構造線と活断層の区別、データの縮尺と利用条件 | [geology.ts](../viewer/src/geology.ts)、[地質構造線の出典](data-sources.md#地質構造線) |
 | [#13 詳細地形と GLB](https://github.com/shiwaku/chuo-shinkansen-3d/issues/13) | 親タイルを含む取得ズーム、通信失敗、断面と保存範囲 | [detail-grid.ts](../viewer/src/detail-grid.ts)、[detail.ts](../viewer/src/detail.ts) |
 | [#5 東海道新幹線との比較](https://github.com/shiwaku/chuo-shinkansen-3d/issues/5) | 線形の出典、リニアとの見分け方、表示の切り替え | [route.ts](../viewer/src/route.ts)、[screen-route.ts](../viewer/src/screen-route.ts) |

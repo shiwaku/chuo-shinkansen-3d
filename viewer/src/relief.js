@@ -171,12 +171,16 @@ export function water(out, offset, metres) {
   out[offset + 2] = 242 + 8 * t
 }
 // Differentiate *decoded heights*, never blend the raw RGB encoding into a map.
-export function shadeTerrarium(px, z, tileY, width = 512) {
+export function decodeTerrarium(px) {
   const heights = new Float32Array(px.length / 4)
   for (let i = 0; i < heights.length; i++)
     heights[i] = px[i * 4 + 3] === 255
       ? px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768
       : NaN
+  return heights
+}
+export function shadeTerrarium(px, z, tileY, width = 512) {
+  const heights = decodeTerrarium(px)
   const spacing =
     40075016.686 / (512 * 2 ** z * Math.cosh(Math.PI * (1 - (2 * (tileY + 0.5)) / 2 ** z)))
   shadeGrid(px, heights, width, spacing)

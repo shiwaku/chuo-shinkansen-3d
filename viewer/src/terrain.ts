@@ -18,7 +18,7 @@ in vec3 rgb;
 out vec4 pixel;
 void main(){pixel=vec4(rgb, 1.);}`
 
-function program(gl: WebGL2RenderingContext) {
+export function program(gl: WebGL2RenderingContext) {
   const result = gl.createProgram()!
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -36,10 +36,8 @@ function program(gl: WebGL2RenderingContext) {
   return result
 }
 
-function upload(gl: WebGL2RenderingContext, mesh: ReturnType<typeof surface>) {
-  const { X, Y, Z, RGB, F, rows, columns, cut } = mesh
-  const vao = gl.createVertexArray()
-  gl.bindVertexArray(vao)
+function mercatorPoints(mesh: ReturnType<typeof surface>) {
+  const { X, Y, Z, rows, columns, cut } = mesh
   const points = new Float32Array(3 * X.length)
   // Mercator Y and the vertical scale depend only on latitude. On the
   // rectangular grid project each row once instead of every coloured vertex.
@@ -68,6 +66,17 @@ function upload(gl: WebGL2RenderingContext, mesh: ReturnType<typeof surface>) {
     points[3 * i + 1] = p.y
     points[3 * i + 2] = p.z
   }
+  return points
+}
+
+export function upload(
+  gl: WebGL2RenderingContext,
+  mesh: ReturnType<typeof surface>,
+  points = mercatorPoints(mesh)
+) {
+  const { RGB, F, rows, columns } = mesh
+  const vao = gl.createVertexArray()
+  gl.bindVertexArray(vao)
   const preview = indices(rows, 4, columns)
   const sizes = [F.length, preview.length]
   const buffers = [points, RGB, F, preview].map((data, i) => {

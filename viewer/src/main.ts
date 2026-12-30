@@ -10,6 +10,8 @@ import { createOverlay } from './layers'
 import { screenRoute } from './screen-route'
 import { profile } from './profile'
 import { terrain } from './terrain'
+import { openDetail } from './detail'
+import { geology } from './geology'
 import { setupExports, local } from './exports'
 import './style.css'
 
@@ -192,6 +194,7 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
 
+const drawGeology = geology(map, layoutLabels)
 const layoutPlaces = placeNames(el('labels'))
 const labels = stations.map(({ name, km }, i) => {
   const node = document.createElement('button')
@@ -222,6 +225,7 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 }
 function layoutLabels() {
   const view = viewport()
+  drawGeology(view, mode, factor())
   screenRail?.draw(view, atKm(km), factor(), split)
   const small = view.width < 680 || view.height < 245
   const vertical = view.width >= 840 && view.height >= 355
@@ -384,6 +388,7 @@ function setMode(next: string, resetView = true) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === next))
   el('height').hidden = mode === 'top' || online
+  el('detail').title = online ? '淡色地図で選択地点をZ16に拡大' : '選択地点の約1 km四方を詳細表示してGLBに保存'
   el('photo').hidden = !online
   el('gsi').hidden = !online
   mapEl.parentElement!.classList.toggle('basemap', online)
@@ -436,7 +441,7 @@ function setMode(next: string, resetView = true) {
 
 function updateConnection() {
   const offline = !canLoadTiles()
-  for (const id of ['[data-mode="gsi"]', '#detail']) {
+  for (const id of ['[data-mode="gsi"]', '#detail', '#open-detail', '#detail-gsi']) {
     const button = document.querySelector<HTMLButtonElement>(id)!
     button.disabled = offline
   }
@@ -454,13 +459,27 @@ map.on('load', () => {
   ready = true
   const fallback = isOnlineMap() && !canLoadTiles()
   setMode(fallback ? '3d' : mode, fallback || !hasInitialView)
-  el('detail').onclick = () => {
+  function zoomBasemap() {
+    if (!canLoadTiles()) return
     if (!isOnlineMap()) setMode('gsi')
     pause()
     first = false
     saveSelection()
     const [, lon, lat] = atKm(km)
     map.jumpTo({ center: [lon, lat], zoom: maximum, pitch: 40, bearing: 0 })
+  }
+  function showDetail() {
+    if (!canLoadTiles() || !ready) return
+    pause()
+    first = false
+    saveSelection()
+    openDetail(atKm(km), mode, split, zoomBasemap)
+  }
+  el('detail').onclick = () => isOnlineMap() ? zoomBasemap() : showDetail()
+  el('open-detail').onclick = () => {
+    const downloads = el('downloads') as HTMLDialogElement
+    downloads.close()
+    showDetail()
   }
   el('opacity').oninput = (e) => {
     const percent = Number((e.target as HTMLInputElement).value)

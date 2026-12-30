@@ -28,6 +28,12 @@
         <small>品川 → 名古屋　285.6 km</small>
       </div>
       <div class="spacer"></div>
+      <button id="geology" aria-haspopup="dialog" aria-controls="geology-options">
+        地質<span class="geo-scale">概略</span>
+        <span class="istl" hidden><i></i><span>糸静線</span></span>
+        <span class="mtl" hidden><i></i><span>中央構造線</span></span>
+        <span class="geo-limit">Z10以下</span>
+      </button>
       <button id="theme" title="配色を切り替える" aria-label="配色を切り替える">◐</button>
       <button id="info">データ<span>と出典</span></button>
       <button id="save" class="primary">
@@ -36,6 +42,10 @@
     </header>
     <main>
       <div id="map" aria-label="中央新幹線の3D地形図"></div>
+      <svg id="geology-lines" width="100%" height="100%" aria-hidden="true">
+        <g class="istl"><path id="istl-line" /><use href="#istl-line" /></g>
+        <g class="mtl"><path id="mtl-line" /><use href="#mtl-line" /></g>
+      </svg>
       <div id="labels"></div>
       <div id="tools" class="glass">
         <div id="modes" role="group" aria-label="表示方法">
@@ -120,6 +130,23 @@
         ><span>非公式の模式図です。中間4駅は仮称、線形と標高は概算です。</span>
       </footer>
     </section>
+    <dialog id="geology-options" aria-labelledby="geology-title">
+      <form method="dialog">
+        <h2 id="geology-title">地質構造線の概略</h2>
+        <button>閉じる ×</button>
+      </form>
+      <p>南アルプス周辺の地質境界を示します。活断層の分布や地下の断層面は示していません。</p>
+      <label class="istl"><input type="checkbox" id="istl" /><i></i>糸魚川－静岡構造線（糸静線）</label>
+      <label class="mtl"><input type="checkbox" id="mtl" /><i></i>中央構造線</label>
+      <p>立体・断面・真上・淡色地図でズーム10以下のときに表示します。断面では概略路線の北側だけを示します。詳細地形と保存データには含みません。</p>
+      <p class="notice">産総研地質調査総合センター
+        <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08057_2025_D-L.pdf#page=158">大河原地域の地質</a>・
+        <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf#page=112">南部地域の地質</a>、
+        <a href="https://mtl-muse.com/mtl/aboutmtl/tectnic-lines/">大鹿村中央構造線博物館</a>、
+        <a href="https://geosociety.jp/uploads/fckeditor/NEWS_BN/2007-07.pdf#page=34">日本地質学会</a>、
+        <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院の地名</a>をもとに、露頭や峠などの代表点を結んで作成しました。個々の地点の位置や交差位置の特定には使えません。
+      </p>
+    </dialog>
     <dialog id="about">
       <form method="dialog">
         <h2>データと出典</h2>
@@ -134,8 +161,7 @@
       <p>
         標高は
         <a href="https://mapterhorn.com/attribution/">Mapterhorn Terrain と原典一覧</a>
-        を使用。「最高解像度」で選択地点をZ16に拡大します。未整備の地点では取得可能な親タイルを使用します。立体・断面・真上とGLBは各地点の最大ズームから約125
-        m間隔で抽出した格子です。縦断面の地表標高は各地点で取得できる最高ズーム（Z14〜16）から抽出しています。
+        を使用。全体表示と全域GLBは約125 m間隔の格子です。立体・断面・真上の「最高解像度」では選択地点の約1 km四方を表示し、詳細GLBも保存できます。淡色地図では選択地点をZ16に拡大します。どちらもZ16がない場合は取得できる親タイルを使います。格子間隔は測量精度を示しません。縦断面の地表標高はZ14〜16から抽出しています。
       </p>
       <p class="notice"></p>
       <p>
@@ -157,14 +183,54 @@
       </form>
       <p id="export-info"></p>
       <p>
-        GLB は表示中の高さ倍率を使用し、断面モードでは北側の地形を保存します。水平1単位は1
-        kmです。CSV と GeoJSON は強調前の値です。
+        全域GLBは約125 m間隔で、現在の高さ倍率を反映します。詳細地形では選択地点の周囲約1 km四方を最大Z16で取得し、倍率を別に調整して保存できます。断面では路線の北側を保存します。水平1単位は1 kmです。CSV と GeoJSON は強調前の値です。
       </p>
       <div class="buttons">
-        <button id="glb" class="primary">GLB</button><button id="csv">CSV</button
+        <button id="glb" class="primary">全域GLB</button>
+        <button id="open-detail">詳細地形・GLB</button><button id="csv">CSV</button
         ><button id="geo">GeoJSON</button><button id="credits">出典情報</button>
       </div>
       <p class="notice"></p>
+    </dialog>
+    <dialog id="terrain-detail" aria-labelledby="detail-title">
+      <form method="dialog">
+        <div>
+          <h2 id="detail-title">詳細地形 <span id="detail-location"></span></h2>
+          <div id="detail-resolution"></div>
+        </div>
+        <button autofocus>閉じる ×</button>
+      </form>
+      <div id="detail-settings" hidden>
+        <div role="group" aria-label="詳細地形の表示方法">
+          <button data-detail-mode="3d">立体</button>
+          <button data-detail-mode="cut">断面</button>
+          <button data-detail-mode="top">真上</button>
+        </div>
+        <label>高さ<input type="range" id="detail-factor" min="1" max="5" step="0.5" value="1" />
+          <output id="detail-mult" for="detail-factor">1倍</output>
+        </label>
+        <div role="group" aria-label="詳細地形の操作">
+          <button id="detail-out" aria-label="縮小">−</button>
+          <button id="detail-in" aria-label="拡大">＋</button>
+          <button id="detail-reset">視点リセット</button>
+        </div>
+      </div>
+      <p id="detail-message" role="status"></p>
+      <div id="detail-stage" hidden tabindex="0" aria-label="選択地点の地形。矢印キーで回転、Shiftと矢印キーで移動、プラスとマイナスで拡大縮小">
+        <canvas id="detail-surface"></canvas>
+        <canvas id="detail-track" aria-hidden="true"></canvas>
+        <span id="detail-north" aria-label="北">N</span>
+        <span id="detail-scale"></span>
+        <span id="detail-hint"></span>
+      </div>
+      <div class="buttons">
+        <button id="detail-retry" hidden>再試行</button>
+        <button id="detail-glb" class="primary" hidden>詳細GLBを保存</button>
+        <button id="detail-gsi">淡色地図で拡大</button>
+        <small>概略路線 · 国土地理院の標高データを加工 ·
+          <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn</a>
+        </small>
+      </div>
     </dialog>
     <script type="module" src="./src/main.ts"></script>
   </body>

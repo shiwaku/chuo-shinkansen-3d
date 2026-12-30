@@ -101,7 +101,7 @@ export function geology(map: MapLibreMap, update: () => void) {
     return { input, path, key, id, points: undefined as ReturnType<typeof trace> | undefined }
   })
   let enabled = false
-  button.title = '地質構造線の表示設定'
+  button.title = '東海道新幹線と地質構造線の表示設定'
   return (view: WebMercatorViewport, mode: string, height: number) => {
     const active = lines.some(l => l.input.checked)
     if (!active && !enabled) return
@@ -109,7 +109,7 @@ export function geology(map: MapLibreMap, update: () => void) {
     const hidden = active && !showTrace(true, view.zoom)
     button.classList.toggle('active', active)
     button.classList.toggle('zoomed', hidden)
-    const title = hidden ? '地質構造線はズーム10以下で表示します' : '地質構造線の表示設定'
+    const title = hidden ? '地質構造線はズーム10以下で表示します' : '東海道新幹線と地質構造線の表示設定'
     button.title = title
     const project = ([lng, lat, h]: Point) => {
       if (mode !== 'gsi') return view.project([lng, lat, h * height])

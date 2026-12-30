@@ -2,6 +2,28 @@
 
 [地図を開く](https://shiwaku.github.io/chuo-shinkansen-3d/) ｜ [開発手順](../viewer/README.md) ｜ [引き継ぎ](handover.md)
 
+## 富士山の高さ比較
+
+2026年12月30日、[Issue #3](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) の変更前後で、品川から144.6 kmを選んだ同じ模式線の縦断面図を比較しました。標高は [Mapterhorn Terrain を加工した沿線の地表](data-sources.md#標高と加工物)と[国土地理院の富士山の標高](data-sources.md#富士山の標高)を使っています。
+
+| 想定画面幅 | 変更前 | 変更後 |
+| --- | --- | --- |
+| PC 1,200 px | [![従来のPC用縦断面図](profile/fuji-desktop-old.png)](profile/fuji-desktop-old.png) | [![左に富士山、上に標高の比較線](profile/fuji-desktop-new.png)](profile/fuji-desktop-new.png) |
+| スマートフォン 390 px | [![従来の小画面用縦断面図](profile/fuji-mobile-old.png)](profile/fuji-mobile-old.png) | [![6駅の幅を保って上部に富士山の高さを表示](profile/fuji-mobile-new.png)](profile/fuji-mobile-new.png) |
+
+比較図は縦断面図の描画命令を Node.js で取り出し、SVG を経由して出力しました。実機での表示やフォントの差は未検証です。[数値テスト](../viewer/tests/profile.mjs)では、縦断面図の幅300〜1,350 pxの10通りについて、6駅の位置と目盛り、標高の縮尺、全1,431地点の座標から距離への変換をマウス・タッチの両方の判定幅で確認します。
+
+## 東海道新幹線との比較
+
+2026年12月30日、[Issue #5](https://github.com/shiwaku/chuo-shinkansen-3d/issues/5) で品川から名古屋までを比較しました。図は[同梱の地形格子と路線データ](data-sources.md#東海道新幹線)を真上から投影し、検証用の注記を付けたものです。実際の表示では地図の大きさや駅ボタンとの重なりに応じて地名を間引きます。
+
+[![リニアと東海道新幹線の地形比較図](tokaido.webp)](tokaido.webp)
+
+- [ビルド時の検査](../viewer/scripts/check-data.mjs)で、国土交通省の原本のハッシュ記録、12駅の順序、4,276点の連続性と収録範囲を確認します。通常の地形から南へ外れる1,257点も追加格子の中に収まります。原本から2回生成した線形と追加地形はそれぞれバイト単位で一致し、通常格子の南端2,369点もすべて同じ標高でした。
+- [比較表示のテスト](../viewer/tests/tokaido.mjs)で、立体・断面・真上・淡色地図の切り替え、線の二重描画の防止、途中駅名と他のラベルの重なり、8種類の画面サイズで両路線が視野に収まることを確認します。立体と断面では高さ1・14・30倍を使います。
+- 別途、Node.js 上で地図と描画先をテスト用に置き換え、[操作処理](../viewer/src/main.ts)と[縦断面図](../viewer/src/profile.ts)にマウス・タッチ相当の入力を渡しました。4モードを延べ64回選択し、駅・路線・縦断面図からの地点選択と再生中の切り替えを含む1,216回の照合で、選択距離・地表標高・線路標高が一致しました。
+- 14倍の全域 GLB（95,267,376バイト）と北側断面 GLB（64,990,484バイト）はそれぞれ従来版と SHA-256 が一致しました。ブラウザを起動する試験は行っていないため、実機での WebGL 描画やタイルとの合成は未確認です。
+
 ## 詳細地形・GLB・地質構造線
 
 2026年12月30日、[詳細地形 #13](https://github.com/shiwaku/chuo-shinkansen-3d/issues/13) と[地質構造線 #4](https://github.com/shiwaku/chuo-shinkansen-3d/issues/4) の実装を Node.js 24、Python とローカルの Mapterhorn アーカイブで確認しました。以下の結果はソースと数値データの検証です。今回追加した画面の目視確認、実機のタッチ操作、オンラインでの取得・ダウンロードは未検証です。

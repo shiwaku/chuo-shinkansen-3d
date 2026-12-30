@@ -1,5 +1,26 @@
 import { atKm, route, sections, railColors, stations, lengthKm, type Sample } from './route'
 
+const fuji = 3776
+const reference = '富士山 3,776 m（路線外・参考）'
+
+// One vertical scale for the reference, the route and the moving markers.
+// Only the route canvas participates in distance selection.
+export function profileScale(w: number, h: number) {
+  const small = w < 620
+  const x0 = small ? 36 : 54
+  const x1 = w - (small ? 15 : 34)
+  const summit = small ? 9 : 11
+  const sea = h - (h < 110 ? 25 : 32)
+  const bottom = sea + (h < 110 ? 7 : 10)
+  const x = (km: number) => x1 - (km / lengthKm) * (x1 - x0)
+  const y = (m: number) => sea - (m / fuji) * (sea - summit)
+  function pick(px: number, touch: boolean) {
+    const station = stations.find((s) => Math.abs(x(s.km) - px) < (touch ? 10 : 5))
+    return station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0]
+  }
+  return { x0, x1, x, y, pick, small, summit, sea, bottom }
+}
+
 export function profile(
   canvas: HTMLCanvasElement,
   select: (km: number, commit?: boolean) => void,
@@ -7,36 +28,52 @@ export function profile(
 ) {
   const ctx = canvas.getContext('2d')!
   const base = document.createElement('canvas')
-  let x0: number, x1: number, h: number, w: number, current: Sample
-  const x = (km: number) => x1 - (km / lengthKm) * (x1 - x0)
-  const y = (m: number) => h - 32 - (m / 3200) * (h - 45)
+  let h: number, w: number, current: Sample
+  let scale: ReturnType<typeof profileScale>
+  const mountain = document.getElementById('fuji-art')!
 
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight) return
     const ratio = Math.min(devicePixelRatio, 2)
     w = canvas.clientWidth
     h = canvas.clientHeight
-    const small = w < 620
-    x0 = small ? 33 : 54
-    x1 = w - (small ? 19 : 34)
+    scale = profileScale(w, h)
+    const { x0, x1, x, y, small, summit, sea, bottom } = scale
+    mountain.style.top = summit + 'px'
+    mountain.style.height = (sea - summit) + 'px'
     canvas.width = base.width = Math.round(w * ratio)
     canvas.height = base.height = Math.round(h * ratio)
     const c = base.getContext('2d')!
     c.scale(ratio, ratio)
     ctx.scale(ratio, ratio)
-    c.font = (small ? 10 : 12) + 'px "Yu Gothic UI",sans-serif'
+    c.font = (small ? 10 : 12) + 'px "Yu Gothic UI",Meiryo,sans-serif'
     c.textBaseline = 'middle'
     const dark = document.documentElement.classList.contains('dark')
     for (let i = 0; i < stations.length - 1; i++) {
       const start = x(stations[i + 1].km)
       c.fillStyle = dark ? (i % 2 ? '#223849' : '#203240') : i % 2 ? '#dce6f2' : '#eff2f9'
-      c.fillRect(start, 0, x(stations[i].km) - start, h - 24)
+      c.fillRect(start, 0, x(stations[i].km) - start, bottom)
     }
+    c.save()
+    c.fillStyle = dark ? '#addbec' : '#225e77'
+    c.strokeStyle = dark ? '#8ec3d9' : '#4b829b'
+    c.font = '600 ' + (small ? 11 : 12) + 'px "Yu Gothic UI",Meiryo,sans-serif'
+    const labelX = x0 + 8
+    const labelWidth = Math.min(c.measureText(reference).width, x1 - labelX - 9)
+    c.fillText(reference, labelX, y(fuji), labelWidth)
+    c.setLineDash([5, 4])
+    c.beginPath()
+    c.moveTo(1, y(fuji))
+    c.lineTo(x0, y(fuji))
+    c.moveTo(labelX + labelWidth + 8, y(fuji))
+    c.lineTo(x1, y(fuji))
+    c.stroke()
+    c.restore()
     c.fillStyle = getComputedStyle(canvas).getPropertyValue('--muted')
     c.textAlign = 'right'
     c.strokeStyle = '#889ca745'
     for (let m = 0; m <= 3000; m += 1000) {
-      c.fillText(m.toLocaleString('en-US'), x0 - 6, y(m))
+      c.fillText(m.toLocaleString('en-US'), x0 - 5, y(m), x0 - 6)
       c.beginPath()
       c.moveTo(x0, y(m))
       c.lineTo(x1, y(m))
@@ -66,10 +103,10 @@ export function profile(
     c.setLineDash([3, 3])
     for (const { km, name } of stations) {
       c.beginPath()
-      c.moveTo(x(km), 9)
-      c.lineTo(x(km), h - 24)
+      c.moveTo(x(km), summit + 8)
+      c.lineTo(x(km), bottom)
       c.stroke()
-      c.fillText(name + (small ? '' : '駅'), x(km), h - 10)
+      c.fillText(name + (small ? '' : '駅'), x(km), h - (h < 110 ? 8 : 10))
     }
     c.setLineDash([])
     c.lineWidth = 4
@@ -95,18 +132,19 @@ export function profile(
     current = point
     if (canvas.hidden || !w || !h) return
     const [km, , , r, g] = point
+    const { x, y, summit, bottom } = scale
     ctx.clearRect(0, 0, w, h)
     ctx.drawImage(base, 0, 0, w, h)
     ctx.beginPath()
-    ctx.moveTo(x(km), 4)
-    ctx.lineTo(x(km), h - 23)
+    ctx.moveTo(x(km), summit + 8)
+    ctx.lineTo(x(km), bottom)
     ctx.strokeStyle = getComputedStyle(canvas).color
     ctx.lineWidth = 1.5
     ctx.stroke()
     for (const m of [g, r]) {
       ctx.fillStyle = m === r ? '#df304e' : '#187267'
       ctx.beginPath()
-      ctx.arc(x(km), y(m), 5, 0, Math.PI * 2)
+      ctx.arc(x(km), y(m), h < 110 ? 4 : 5, 0, Math.PI * 2)
       ctx.fill()
       ctx.strokeStyle = '#fff'
       ctx.lineWidth = 2
@@ -117,9 +155,7 @@ export function profile(
   }
   function scrub(e: PointerEvent, commit = true) {
     const px = e.clientX - canvas.getBoundingClientRect().left
-    const radius = e.pointerType === 'touch' ? 10 : 5
-    const station = stations.find((s) => Math.abs(x(s.km) - px) < radius)
-    select(station?.km ?? atKm(((x1 - px) / (x1 - x0)) * lengthKm)[0], commit)
+    if (scale) select(scale.pick(px, e.pointerType === 'touch'), commit)
   }
   // A fast scrub must not start browser fling suppression of the next button tap.
   canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })

@@ -12,6 +12,7 @@ import { profile } from './profile'
 import { terrain } from './terrain'
 import { openDetail } from './detail'
 import { geology } from './geology'
+import { comparisonCamera, comparisonLayers, comparisonTrace } from './tokaido'
 import { setupExports, local } from './exports'
 import './style.css'
 
@@ -22,7 +23,7 @@ function hashMode(params = new URLSearchParams(location.hash.slice(1))) {
   if (value === 'gsi' && !canLoadTiles()) return '3d'
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
-const state = { cut: false, flat: false, height: 14 }
+const state = { cut: false, flat: false, height: 14, compare: false }
 let split = true
 el('ramp').querySelector('i')!.style.backgroundImage = elevationGradient
 const start = local ? 148.4 : 144.6
@@ -199,6 +200,23 @@ map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
 
 const drawGeology = geology(map, layoutLabels)
+const drawComparison = comparisonTrace(document.querySelector<SVGPathElement>('#tokaido-line')!)
+const compareInput = el('tokaido') as HTMLInputElement
+function setComparison(enabled: boolean) {
+  state.compare = compareInput.checked = enabled
+  el('comparison-key').hidden = el('comparison-export').hidden = !enabled
+  if (!ready) return
+  comparisonLayers(map, enabled && isOnlineMap())
+  // Resizing after the legend changes also refits an unmodified overview.
+  map.resize()
+  map.triggerRepaint()
+  layoutLabels()
+}
+compareInput.onchange = () => setComparison(compareInput.checked)
+el('hide-tokaido').onclick = () => {
+  setComparison(false)
+  el('geology').focus()
+}
 const layoutPlaces = placeNames(el('labels'))
 const labels = stations.map(({ name, km }, i) => {
   const node = document.createElement('button')
@@ -230,6 +248,7 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 function layoutLabels() {
   const view = viewport()
   drawGeology(view, mode, factor())
+  drawComparison(view, state.compare && !isOnlineMap(), factor())
   screenRail?.draw(view, atKm(km), factor(), split)
   const small = view.width < 680 || view.height < 245
   const vertical = view.width >= 840 && view.height >= 355
@@ -294,7 +313,7 @@ function layoutLabels() {
       boxes.push({ x: x - 6, y: y - 4, w: 12, h: 8 })
     }
   }
-  layoutPlaces(view, boxes, factor(), mode)
+  layoutPlaces(view, boxes, factor(), mode, state.compare)
 }
 
 function display(distance: number, follow = false) {
@@ -364,6 +383,7 @@ function camera() {
 function overviewOptions(): maplibregl.CameraOptions {
   const w = mapEl.clientWidth,
     h = mapEl.clientHeight
+  if (state.compare) return comparisonCamera(w, h, mode, shortScreen.matches)
   const pitch = mode === 'cut' ? 64 : mode === '3d' ? 47 : 0
   const maxWidth = w * (w < 680 ? 0.85 : 0.9)
   const usableHeight = shortScreen.matches ? Math.max(110, h - 66) : Math.max(130, h - 112)
@@ -411,6 +431,7 @@ function setMode(next: string, resetView = true) {
   el('shade-control').hidden = !online
   el('dem-info').hidden = !online
   showBasemap(map, online, (el('aerial') as HTMLInputElement).checked)
+  comparisonLayers(map, online && state.compare)
   if (online) paintRail(map, split)
   if (!online && !railway && !screenRail) {
     if (useScreen) switchToScreen()

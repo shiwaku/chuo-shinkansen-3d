@@ -23,9 +23,11 @@ flowchart TD
   N --> H["約1 km四方の地形格子"]
   H --> V["詳細表示と詳細GLB"]
   M -->|ズーム10以下| L["任意の地質構造線を投影"]
+  M -->|比較を選択| Q["東海道新幹線の線形を重ねる"]
 ```
 
 - **表示切り替え**　淡色地図へ切り替えるときは路線用のオーバーレイを外します。戻るときは破棄済みのレイヤーを再利用せず、選択地点と配色を反映して描き直します。
+- **東海道新幹線**　比較のオン・オフは選択距離と独立しています。立体・断面・真上では地質構造線と同じ SVG を使い、淡色地図ではリニアの下に MapLibre の2本の線を重ねます。比較用の地形拡張は全域 GLB には渡しません。
 - **WebGL の復旧**　地図本体の描画が中断したら再生を止めます。淡色地図の DEM をスタイル保存前に切り離し、復旧後に現在のモードを再設定します。立体表示で必要なカスタム地形もこの時点で追加します。
 - **画面の回転**　再読み込み後も全体表示と手動の拡大を区別します。地図の高さが限られる場合はナビゲーションの位置を変更します。
 - **URL**　MapLibre が `map`、アプリが `mode` と `km` を管理します。ドラッグの途中では標本のみを更新し、指を離したときに距離を確定します。無効なカメラ指定は取り除き、全体表示に戻します。
@@ -50,6 +52,7 @@ flowchart TD
 | `src/terrain-tiles.ts` | 最大 Z16 の取得、親タイルへの切り替え、共有キャッシュ、不要な通信の中止 |
 | `src/detail-grid.ts` | 周囲9枚の接合、画素中心を基準とした地形格子、概略路線の切り出し |
 | `src/detail.ts`、`src/detail-projection.ts` | 詳細地形の操作と正射影。路線と地形は同じ視点・倍率を使用 |
+| `src/tokaido.ts` | 東海道新幹線の地表への投影、比較時の視点調整、淡色地図の線レイヤー |
 | `src/geology.ts` | 南アルプス周辺の概略線を地形に沿って投影し、断面では路線の北側に制限 |
 | `src/relief.js` | 地形・GLB・標高タイルで共用する段彩と陰影、海岸からの距離による水面の彩色 |
 | `src/places.ts` | 地形の標高を使った地名ラベルの投影と衝突判定 |
@@ -59,7 +62,7 @@ flowchart TD
 | `src/terrain.ts` | メッシュを Web Mercator 座標に変換し、WebGL 2 で描画 |
 | `src/layers.ts` | deck.gl の PathLayer と ScatterplotLayer で地下の線路も透視表示 |
 | `src/screen-route.ts` | タッチ端末と路線用 WebGL の中断時に駅ラベルと同じ投影で路線を描画 |
-| `src/profile.ts` | 縦断面図を Canvas で描画し、選択地点を地図と同期 |
+| `src/profile.ts` | 縦断面図と富士山の参考標高に同じ縦軸を使用。路線の Canvas だけで距離を選択 |
 | `src/exports.ts`、`src/glb.js` | 路線データ、地形モデル、出典の保存 |
 | `scripts/check-data.mjs` | 公開ビルドの前に駅数、標本数、位置、標高格子のサイズを検査 |
 | `scripts/standalone.mjs` | 出典の埋め込み、単体 HTML と公開版のサービスワーカー生成 |
@@ -75,7 +78,7 @@ Node.js 24 を用意し、`viewer/` で `npm ci` を実行します。
 | `npm run dev` | Vite の開発サーバー。サービスワーカーは登録しない |
 | `npm run build` | 公開用データの検査、型検査、`dist/` とリポジトリ直下の単体 HTML を生成 |
 | `npm run preview` | 生成した配布版を localhost で配信。PWA の登録・更新を確認 |
-| `npm run check:terrain` | Node.js のみで4方向陰影、タイルの取得と中止、詳細GLB、構造線を検査 |
+| `npm run check:terrain` | Node.js のみで縦断面図・富士山の縮尺、4方向陰影、タイルの取得と中止、詳細GLB、構造線、東海道新幹線と追加地形を検査 |
 | `npm test` | Chrome を起動してビルド済みの公開版で[自動テスト一式](../docs/verification.md)を実行 |
 
 [standalone.mjs](scripts/standalone.mjs) は公開版の HTML にマニフェストとアイコンを設定し、ビルドで決まったファイル名とバージョンを [worker.js](scripts/worker.js) に埋め込みます。URL は配信先のサブディレクトリを基準に解決します。キャッシュはサイトのスコープとビルド内容ごとに分かれ、更新時に同じスコープの旧版を削除します。
@@ -85,6 +88,8 @@ Node.js 24 を用意し、`viewer/` で `npm ci` を実行します。
 ## データ仕様
 
 `../data/model.json` の `route` は品川からの距離（km）、経度、緯度、線路標高（m）、地表標高（m）の順です。`stops` は駅名と距離の組です。`ground_zoom` は各地点の地表標高の抽出ズームです。`../data/terrain.json` の `relief` は北西から東へ行優先に並べた2,369列×993行の符号付き16ビット整数（リトルエンディアン、m）を Base64 で格納しています。各地点で利用できる最も高いズームの Terrarium タイルを復号し、地表断面は双線形補間、地形格子は最近傍の画素で取得して整数に丸めています。
+
+`../data/tokaido.json` の `coordinates` は東海道新幹線の経度・緯度、`stations` は駅名と座標の添字です。`../data/terrain-south.json` は通常格子の直後に追加する192行です。`spans` の各要素は、追加部分の先頭を0とする行優先の開始位置と、通常格子と同じ形式の標高列です。省略した区間には0を入れます。
 
 全域 GLB の原点は東経138.31度・北緯35.37度の標高0 mで、東が +X、上が +Y、南が +Z です。経度1度を90.87 km、緯度1度を110.95 kmとする局所近似です。線路や駅の大きさと底面の厚みは視認用です。底面を閉じていないため、そのままの3Dプリントには適しません。
 詳細 GLB では、選択地点に最も近い格子の画素中心を原点とし、Web メルカトルの座標差を原点の緯度で地上距離に換算します。水平1単位は1 kmです。地形の高さは倍率を反映し、真上の視点で保存しても起伏が残ります。断面は概略路線で切り、全域版の約200 m間隔の縦断標高を使って切り口を上書きせず、詳細標高を補間します。
@@ -104,9 +109,16 @@ Node.js 24 を用意し、`viewer/` で `npm ci` を実行します。
 python -m pip install -r scripts/requirements.txt
 python scripts/prepare.py data/archives
 python scripts/terrain_max.py data/archives
+python scripts/terrain_south.py data/archives
 ```
 
 [prepare.py](../scripts/prepare.py) は `data/model.json`、[terrain_max.py](../scripts/terrain_max.py) は `data/terrain.json` を更新します。地表標高だけを再取得する場合は `python scripts/profile_max.py data/archives` を使います。出力を変更したら差分と[データの検査項目](scripts/check-data.mjs)を確認してください。
+
+[terrain_south.py](../scripts/terrain_south.py) は通常格子の南端2,369点を再取得し、すべての標高が一致した場合にだけ `data/terrain-south.json` を更新します。東海道新幹線の線形は[国土数値情報の2025年度版](../docs/data-sources.md#東海道新幹線)の全国版ZIPを用意し、次のコマンドで再生成します。ZIPの展開は不要です。
+
+```sh
+python scripts/tokaido.py data/archives/N02-25_GML.zip
+```
 
 実タイルで詳細地形を検証する場合は、リポジトリ直下で `python scripts/check_detail.py data/archives` を実行します。Python で一時フォルダーに復号した標高を置き、Node.js で5地点の地形と断面の GLB を検査します。ブラウザや地図サーバーを使いません。`--save-examples .` を付けると、検証済みの南アルプス（144.6 km）の詳細地形と北側断面を高さ1倍の GLB で保存できます。同名のファイルがあるときは上書きしません。
 

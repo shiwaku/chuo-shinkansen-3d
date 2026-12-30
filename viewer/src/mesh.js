@@ -2,6 +2,7 @@
 import { coastDistance, shadeGrid } from './relief.js'
 import data from '#model'
 import grid from '../../data/terrain.json'
+import south from '../../data/terrain-south.json'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const lerp = (a, b, t) => a + (b - a) * t
@@ -11,13 +12,27 @@ const step = spacingM / 1000
 
 function decode(source) {
   const bytes = atob(source)
-  const values = new Int16Array(W * H)
+  const values = new Int16Array(bytes.length / 2)
   if (bytes.length !== values.byteLength) throw Error('標高データのサイズが不正です')
   for (let i = 0; i < values.length; i++)
     values[i] = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8)
   return values
 }
 const dem = decode(grid.relief)
+if (dem.length !== W * H) throw Error('標高データのサイズが不正です')
+
+// The Pacific coast around Hamamatsu lies outside the original overview.
+// Decode the south strip only on first use. Zero-height runs are implicit.
+let extended
+function comparisonDem() {
+  if (!extended) {
+    const joined = new Int16Array(W * (H + south.height))
+    joined.set(dem)
+    for (const [offset, bytes] of south.spans) joined.set(decode(bytes), dem.length + offset)
+    extended = joined
+  }
+  return extended
+}
 const coords = route.map(([k, lon, lat, h, g]) => [
   (lon - 138.31) * 90.87,
   (35.37 - lat) * 110.95,
@@ -35,23 +50,25 @@ function along(d) {
   }
   return Math.abs(coords[lo][4] - d) < Math.abs(coords[hi][4] - d) ? coords[lo] : coords[hi]
 }
-export function terrainHeight(lng, lat, interpolate = false) {
+export function terrainHeight(lng, lat, interpolate = false, compare = false) {
+  const heights = compare ? comparisonDem() : dem
+  const rows = heights.length / W
   const u = ((lng - 138.31) * 90.87 + 148) / step
   const v = ((35.37 - lat) * 110.95 + 62) / step
-  if (interpolate && u >= 0 && u < W - 1 && v >= 0 && v < H - 1) {
+  if (interpolate && u >= 0 && u < W - 1 && v >= 0 && v < rows - 1) {
     const x = Math.floor(u), y = Math.floor(v)
     const p = y * W + x
-    const a = lerp(dem[p], dem[p + 1], u - x)
-    const b = lerp(dem[p + W], dem[p + W + 1], u - x)
+    const a = lerp(heights[p], heights[p + 1], u - x)
+    const b = lerp(heights[p + W], heights[p + W + 1], u - x)
     return Math.max(0, lerp(a, b, v - y))
   }
   const i = Math.round(u), j = Math.round(v)
-  return i >= 0 && i < W && j >= 0 && j < H ? Math.max(0, dem[j * W + i]) : 0
+  return i >= 0 && i < W && j >= 0 && j < rows ? Math.max(0, heights[j * W + i]) : 0
 }
 
 // Only shade vertices used by the first view. A full grid is reusable for
 // every resolution, including interpolated cross sections and GLB exports.
-const colors = new Uint8ClampedArray(W * H * 3)
+let colors = new Uint8ClampedArray(W * H * 3)
 let colorStep = Infinity
 
 // Keep all perimeter walls during camera movement, reducing only the top grid.
@@ -83,14 +100,21 @@ function indices(rows, stride = 1, columns = W) {
   return F
 }
 
-function surface(cut, sample = 1) {
+function surface(cut, sample = 1, compare = false) {
+  const heights = compare && !cut ? comparisonDem() : dem
   const needed = cut ? 1 : sample
+  // Recompute slopes and coastline across the join, with one colour cache.
+  if (colors.length !== heights.length * 3) {
+    colors = new Uint8ClampedArray(heights.length * 3)
+    colorStep = Infinity
+  }
   if (needed < colorStep) {
-    shadeGrid(colors, dem, W, spacingM, coastDistance(dem, W), needed)
+    shadeGrid(colors, heights, W, spacingM, coastDistance(heights, W), needed)
     colorStep = needed
   }
   return triangulate(cut, {
-    dem, colors, width: W, height: H, west: -148, north: -62, step, coords, base: -3.4,
+    dem: heights, colors, width: W, height: heights.length / W,
+    west: -148, north: -62, step, coords, base: -3.4,
   }, sample, true)
 }
 

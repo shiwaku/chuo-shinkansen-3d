@@ -35,9 +35,17 @@ function along(d) {
   }
   return Math.abs(coords[lo][4] - d) < Math.abs(coords[hi][4] - d) ? coords[lo] : coords[hi]
 }
-export function terrainHeight(lng, lat) {
-  const i = Math.round(((lng - 138.31) * 90.87 + 148) / step)
-  const j = Math.round(((35.37 - lat) * 110.95 + 62) / step)
+export function terrainHeight(lng, lat, interpolate = false) {
+  const u = ((lng - 138.31) * 90.87 + 148) / step
+  const v = ((35.37 - lat) * 110.95 + 62) / step
+  if (interpolate && u >= 0 && u < W - 1 && v >= 0 && v < H - 1) {
+    const x = Math.floor(u), y = Math.floor(v)
+    const p = y * W + x
+    const a = lerp(dem[p], dem[p + 1], u - x)
+    const b = lerp(dem[p + W], dem[p + W + 1], u - x)
+    return Math.max(0, lerp(a, b, v - y))
+  }
+  const i = Math.round(u), j = Math.round(v)
   return i >= 0 && i < W && j >= 0 && j < H ? Math.max(0, dem[j * W + i]) : 0
 }
 
@@ -81,10 +89,22 @@ function surface(cut, sample = 1) {
     shadeGrid(colors, dem, W, spacingM, coastDistance(dem, W), needed)
     colorStep = needed
   }
+  return triangulate(cut, {
+    dem, colors, width: W, height: H, west: -148, north: -62, step, coords, base: -3.4,
+  }, sample, true)
+}
+
+// Both grids use kilometres east and south. Only the original overview
+// pins the last row to the precomputed, 200 m-spaced profile. The detail
+// section must retain the intervening elevations measured in the DEM.
+export function triangulate(cut, grid, sample = 1, pinProfile = false) {
+  const { dem, colors, width: W, height: H, west, north, step, coords, base } = grid
   const columns = (W - 1) / sample + 1
   const interval = step * sample
   // The north-side section ends exactly on the route at both resolutions.
-  const rows = cut ? Math.ceil((62 + Math.max(...coords.map((p) => p[1]))) / interval) + 1 : (H - 1) / sample + 1
+  const rows = cut
+    ? Math.ceil((Math.max(...coords.map((p) => p[1])) - north) / interval) + 1
+    : (H - 1) / sample + 1
   const count = columns * rows + 8 * (columns + rows - 2)
   const X = new Float32Array(count),
     Y = new Float32Array(count),
@@ -92,17 +112,17 @@ function surface(cut, sample = 1) {
   const RGB = new Uint8Array(3 * count)
   let idx = coords.length - 1
   for (let i = 0; i < columns; i++) {
-    const x = i * interval - 148
+    const x = i * interval + west
     while (idx > 1 && coords[idx - 1][0] < x) idx--
     const a = coords[idx],
       b = coords[idx - 1]
     const t = clamp((x - a[0]) / (b[0] - a[0]), 0, 1)
     const edge = lerp(a[1], b[1], t)
-    const onRoute = cut && x >= coords.at(-1)[0] && x <= coords[0][0]
+    const onRoute = pinProfile && cut && x >= coords.at(-1)[0] && x <= coords[0][0]
     for (let j = 0; j < rows; j++) {
       const q = i * rows + j
-      const y = cut ? lerp(-62, edge, j / (rows - 1)) : j * interval - 62
-      const v = cut ? (y + 62) / step : j * sample
+      const y = cut ? lerp(north, edge, j / (rows - 1)) : j * interval + north
+      const v = cut ? clamp((y - north) / step, 0, H - 1) : j * sample
       const r = Math.floor(v)
       const f = v - r
       const n = i * sample + r * W
@@ -138,8 +158,8 @@ function surface(cut, sample = 1) {
     const bottom = face ? [117, 102, 86] : [66, 91, 102]
     side(a, Z[a], top)
     side(b, Z[b], top)
-    side(a, -3.4, bottom)
-    side(b, -3.4, bottom)
+    side(a, base, bottom)
+    side(b, base, bottom)
   }
   return { X, Y, Z, RGB, F: indices(rows, 1, columns), rows, columns, cut }
 }

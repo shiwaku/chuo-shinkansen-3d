@@ -1026,3 +1026,244 @@ dialog button {
     width: min(276px, 72%);
   }
 }
+
+/* A detail model owns its camera and grid. It never changes the overview. */
+#terrain-detail {
+  width: min(980px, 96vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: clamp(10px, 2vw, 22px);
+  line-height: 1.45;
+}
+#detail-location {
+  font-size: 13px;
+  color: var(--green);
+  white-space: nowrap;
+}
+#detail-resolution {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#detail-settings,
+#detail-settings div,
+#terrain-detail .buttons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#detail-settings,
+#terrain-detail .buttons {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+#detail-settings label {
+  padding: 0;
+  margin: 0;
+  border: none;
+  gap: 5px;
+}
+#detail-settings input {
+  width: clamp(74px, 12vw, 150px);
+}
+#detail-mult {
+  min-width: 3em;
+  color: var(--green);
+}
+#detail-stage {
+  position: relative;
+  height: clamp(200px, 57dvh, 620px);
+  margin-top: 10px;
+  background: linear-gradient(var(--sky), var(--haze));
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#detail-stage:active {
+  cursor: grabbing;
+}
+#detail-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#detail-stage span {
+  position: absolute;
+  pointer-events: none;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 11px;
+  text-align: center;
+}
+#detail-scale {
+  bottom: 12px;
+  left: 12px;
+  border: 1px solid currentColor;
+  border-width: 0 1px 2px;
+  white-space: nowrap;
+}
+#detail-hint {
+  right: 10px;
+  bottom: 10px;
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+#detail-north {
+  right: 12px;
+  top: 12px;
+  width: 32px;
+  border-radius: 50%;
+  font-weight: bold;
+  padding-block: 4px;
+}
+#detail-north::before {
+  display: block;
+  content: '';
+  width: 0;
+  margin: auto;
+  border: 4px solid transparent;
+  border-top: 0;
+  border-bottom: 8px solid var(--red);
+}
+#terrain-detail .buttons small {
+  margin-left: auto;
+}
+@media (max-width: 700px), (max-height: 540px) {
+  #terrain-detail button {
+    padding: 5px 8px;
+    min-height: 35px;
+  }
+  #detail-settings, #terrain-detail .buttons {
+    gap: 5px;
+    margin-top: 7px;
+  }
+  #detail-settings label {
+    order: 1;
+  }
+  #detail-stage {
+    height: clamp(155px, calc(95dvh - 282px), 55dvh);
+  }
+  #detail-hint {
+    display: none;
+  }
+  #terrain-detail .buttons small {
+    font-size: 10px;
+  }
+}
+
+/* Geological boundaries sit above the terrain and below the railway overlay. */
+#geology-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  fill: none;
+  stroke: #fffc;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+#geology-lines use {
+  stroke: var(--trace);
+  stroke-width: 2.8;
+}
+.istl {
+  --trace: #662c8b;
+  stroke-dasharray: 10 5;
+}
+.mtl {
+  --trace: #00635c;
+  stroke-dasharray: 4 3 1.5 3;
+}
+#geology-options label {
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  gap: 8px;
+}
+#geology-options label:has(:checked),
+#geology.active {
+  background: var(--tint);
+}
+#geology-options input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.istl i,
+.mtl i {
+  display: inline-block;
+  flex: none;
+  width: 31px;
+  height: 5px;
+  border: 1px solid white;
+  background: repeating-linear-gradient(90deg, var(--trace) 0 10px, white 10px 15px);
+}
+.mtl i {
+  background: repeating-linear-gradient(90deg, var(--trace) 0 4px, white 4px 7px,
+    var(--trace) 7px 8.5px, white 8.5px 11.5px);
+}
+#geology > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+#geology:not(.active) .geo-scale,
+#geology.zoomed > span:not(.geo-limit),
+#geology:not(.zoomed) .geo-limit {
+  display: none;
+}
+@media (max-width: 1010px) {
+  #geology .istl span,
+  #geology .mtl span,
+  #geology .geo-scale {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #geology {
+    flex-direction: column;
+    gap: 2px;
+  }
+  #geology > span {
+    font-size: 9px;
+  }
+}
+@media (max-width: 430px) {
+  .logo {
+    display: none;
+  }
+  header {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  header button {
+    padding-inline: 6px;
+  }
+  #geology {
+    width: 43px;
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 360px) {
+  header {
+    gap: 3px;
+  }
+  h1 {
+    font-size: 13px;
+  }
+  header button {
+    padding-inline: 4px;
+  }
+  #theme {
+    width: 33px;
+  }
+}

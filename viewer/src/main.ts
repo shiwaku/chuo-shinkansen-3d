@@ -10,13 +10,15 @@ import { createOverlay } from './layers'
 import { screenRoute } from './screen-route'
 import { profile } from './profile'
 import { terrain } from './terrain'
+import { openDetail } from './detail'
+import { geology } from './geology'
 import { setupExports, local } from './exports'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
 const canLoadTiles = () => archives || navigator.onLine
-function hashMode() {
-  const value = new URLSearchParams(location.hash.slice(1)).get('mode')
+function hashMode(params = new URLSearchParams(location.hash.slice(1))) {
+  const value = params.get('mode')
   if (value === 'gsi' && !canLoadTiles()) return '3d'
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
@@ -118,8 +120,7 @@ function initMap() {
 }
 // Check before MapLibre handles the hash. An unusable camera should fit the
 // whole line, not leave the previous (possibly highly zoomed) camera in place.
-function readView() {
-  const params = new URLSearchParams(location.hash.slice(1))
+function readView(params = new URLSearchParams(location.hash.slice(1))) {
   const parts = params.get('map')?.split('/') ?? []
   const [zoom, lat, lng, bearing = 0, pitch = 0] = parts.map(Number)
   const online = params.get('mode') === 'gsi'
@@ -153,15 +154,20 @@ function saveSelection() {
 const hasInitialView = readView()
 // Register before MapLibre so an in-page link to Z16 first lifts the 3D zoom limit.
 let ready = false
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (event) => {
   if (!ready) return
-  const next = hashMode()
+  const requested = new URLSearchParams(new URL(event.newURL).hash.slice(1))
+  const next = hashMode(requested)
   pause(false)
-  const hasView = readView()
-  const hash = location.hash
+  const hasView = readView(requested)
   if (next !== mode || !hasView) setMode(next, !hasView)
   else display(km)
-  if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
+  // Lowering the zoom limit can write a temporary Z11 camera on moveend.
+  // MapLibre reads the hash next. Give it the validated link, including
+  // the absence of a camera when the requested view fell back to overview.
+  requested.set('mode', next)
+  const hash = '#' + requested.toString().replaceAll('%2F', '/')
+  if (location.hash !== hash) history.replaceState(history.state, '', hash)
 })
 const map = initMap()
 let railway: ReturnType<typeof createOverlay> | undefined
@@ -192,6 +198,7 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }))
 map.addControl(new maplibregl.FullscreenControl({ container: document.body }))
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 100 }), 'bottom-left')
 
+const drawGeology = geology(map, layoutLabels)
 const layoutPlaces = placeNames(el('labels'))
 const labels = stations.map(({ name, km }, i) => {
   const node = document.createElement('button')
@@ -222,6 +229,7 @@ function screen(view: WebMercatorViewport, point: (typeof route)[number]) {
 }
 function layoutLabels() {
   const view = viewport()
+  drawGeology(view, mode, factor())
   screenRail?.draw(view, atKm(km), factor(), split)
   const small = view.width < 680 || view.height < 245
   const vertical = view.width >= 840 && view.height >= 355
@@ -384,6 +392,7 @@ function setMode(next: string, resetView = true) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === next))
   el('height').hidden = mode === 'top' || online
+  el('detail').title = online ? '淡色地図で選択地点をZ16に拡大' : '選択地点の約1 km四方を詳細表示してGLBに保存'
   el('photo').hidden = !online
   el('gsi').hidden = !online
   mapEl.parentElement!.classList.toggle('basemap', online)
@@ -436,7 +445,7 @@ function setMode(next: string, resetView = true) {
 
 function updateConnection() {
   const offline = !canLoadTiles()
-  for (const id of ['[data-mode="gsi"]', '#detail']) {
+  for (const id of ['[data-mode="gsi"]', '#detail', '#open-detail', '#detail-gsi']) {
     const button = document.querySelector<HTMLButtonElement>(id)!
     button.disabled = offline
   }
@@ -454,13 +463,27 @@ map.on('load', () => {
   ready = true
   const fallback = isOnlineMap() && !canLoadTiles()
   setMode(fallback ? '3d' : mode, fallback || !hasInitialView)
-  el('detail').onclick = () => {
+  function zoomBasemap() {
+    if (!canLoadTiles()) return
     if (!isOnlineMap()) setMode('gsi')
     pause()
     first = false
     saveSelection()
     const [, lon, lat] = atKm(km)
     map.jumpTo({ center: [lon, lat], zoom: maximum, pitch: 40, bearing: 0 })
+  }
+  function showDetail() {
+    if (!canLoadTiles() || !ready) return
+    pause()
+    first = false
+    saveSelection()
+    openDetail(atKm(km), mode, split, zoomBasemap)
+  }
+  el('detail').onclick = () => isOnlineMap() ? zoomBasemap() : showDetail()
+  el('open-detail').onclick = () => {
+    const downloads = el('downloads') as HTMLDialogElement
+    downloads.close()
+    showDetail()
   }
   el('opacity').oninput = (e) => {
     const percent = Number((e.target as HTMLInputElement).value)

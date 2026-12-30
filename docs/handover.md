@@ -11,7 +11,8 @@
 | 登録済みの Issue | 最初に確認すること | 関連ファイル |
 | --- | --- | --- |
 | [#3 富士山の参考表示](https://github.com/shiwaku/chuo-shinkansen-3d/issues/3) | 路線外の標高 3,776 m を現行の縦軸とどう比較するか | [profile.ts](../viewer/src/profile.ts)、[places.ts](../viewer/src/places.ts) |
-| [#4 糸魚川－静岡構造線と中央構造線](https://github.com/shiwaku/chuo-shinkansen-3d/issues/4) | 地質構造線と活断層の区別、データの縮尺と利用条件 | [layers.ts](../viewer/src/layers.ts)、[basemap.ts](../viewer/src/basemap.ts) |
+| [#4 糸魚川－静岡構造線と中央構造線](https://github.com/shiwaku/chuo-shinkansen-3d/issues/4) | 地質構造線と活断層の区別、データの縮尺と利用条件 | [geology.ts](../viewer/src/geology.ts)、[地質構造線の出典](data-sources.md#地質構造線) |
+| [#13 詳細地形と GLB](https://github.com/shiwaku/chuo-shinkansen-3d/issues/13) | 親タイルを含む取得ズーム、通信失敗、断面と保存範囲 | [detail-grid.ts](../viewer/src/detail-grid.ts)、[detail.ts](../viewer/src/detail.ts) |
 | [#5 東海道新幹線との比較](https://github.com/shiwaku/chuo-shinkansen-3d/issues/5) | 線形の出典、リニアとの見分け方、表示の切り替え | [route.ts](../viewer/src/route.ts)、[screen-route.ts](../viewer/src/screen-route.ts) |
 | [#6 カレンダー](https://github.com/shiwaku/chuo-shinkansen-3d/issues/6) | 月間・年間の選択と、縦横画面での地図の広さ | [index.html](../viewer/index.html)、[style.css](../viewer/src/style.css) |
 | [#7 Raspberry Pi での常時表示](https://github.com/shiwaku/chuo-shinkansen-3d/issues/7) | 実機の WebGL 2、再起動後の視点、通信断と連続稼働 | [main.ts](../viewer/src/main.ts)、[worker.js](../viewer/scripts/worker.js) |
@@ -20,7 +21,7 @@
 
 ## 手元で起動する
 
-Node.js 24、npm、Git、テスト用の Chrome を用意します。自分の GitHub アカウントにフォークした後、次の YOUR_ACCOUNT を置き換えます。
+Node.js 24、npm、Git を用意します。地形と GLB の検証は `viewer/` で `npm run check:terrain` を実行します。画面の自動テストには別途 Chrome を使います。自分の GitHub アカウントにフォークした後、次の YOUR_ACCOUNT を置き換えます。
 
 ```sh
 git clone https://github.com/YOUR_ACCOUNT/chuo-shinkansen-3d.git

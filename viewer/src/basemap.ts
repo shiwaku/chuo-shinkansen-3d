@@ -1,4 +1,5 @@
-import { shadeTerrarium, tileMargin } from './relief.js'
+import { maximum, terrainTiles, neighbourhood as readTiles } from './terrain-tiles'
+import { decodeTerrarium, shadeTerrarium, tileMargin } from './relief.js'
 import * as ml from 'maplibre-gl'
 import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import { Protocol } from 'pmtiles'
@@ -6,35 +7,13 @@ import pale from './pale.json'
 import { sections, railColors, route, stations, type Sample } from './route'
 
 export const archives = document.documentElement.dataset.archives === 'true'
-export const maximum = 16
+export { maximum }
 const bounds: [number, number, number, number] = [135.01, 32.41, 140.62, 36.59]
 const protocol = new Protocol()
 ml.addProtocol('pmtiles', protocol.tile)
 ml.setWorkerUrl(URL.createObjectURL(new Blob([worker], { type: 'text/javascript' })))
 
-// The local archive and the public endpoint use the same lossless Terrarium encoding.
-// Keep a small compressed cache shared between terrain and shaded relief requests.
-type Tile = { blob: Blob; level: number }
-const cache = new Map<string, Promise<Tile>>()
-function load(z: number, x: number, y: number): Promise<Tile> {
-  const path = z + '/' + x + '/' + y
-  const existing = cache.get(path)
-  if (existing) return existing
-  const url = archives ? '/tiles/dem/' + path : 'https://tiles.mapterhorn.com/' + path + '.webp'
-  const task: Promise<Tile> = fetch(url)
-    .then(async (r) => {
-      if ((r.status === 204 || r.status === 404) && z > 0) return load(z - 1, x >> 1, y >> 1)
-      if (!r.ok || r.status === 204) throw Error('DEM ' + path + ' HTTP ' + r.status)
-      return { blob: await r.blob(), level: z }
-    })
-    .catch((e) => {
-      cache.delete(path)
-      throw e
-    })
-  cache.set(path, task)
-  if (cache.size > 100) cache.delete(cache.keys().next().value!)
-  return task
-}
+const sourceTiles = terrainTiles(archives)
 
 function tileContext(size = 512) {
   const canvas = document.createElement('canvas')
@@ -50,10 +29,29 @@ function bitmap(blob: Blob) {
   if (!task) {
     task = createImageBitmap(blob, { colorSpaceConversion: 'none' })
     decoded.set(blob, task)
-    task.catch(() => decoded.delete(blob))
+    task.catch(() => {
+      decoded.delete(blob)
+      sourceTiles.discard(blob)
+    })
     if (decoded.size > 12) decoded.delete(decoded.keys().next().value!)
   }
   return task
+}
+
+// A square of two Z16 tile widths around any route sample intersects just
+// nine tiles. Each response may refer to a different, coarser parent.
+export async function neighbourhood(x: number, y: number, signal: AbortSignal) {
+  const size = 512
+  const ctx = tileContext(size)
+  async function decode(blob: Blob) {
+    const image = await bitmap(blob)
+    signal.throwIfAborted()
+    if (image.width !== size || image.height !== size) throw Error('標高タイルの大きさが不正です')
+    ctx.clearRect(0, 0, size, size)
+    ctx.drawImage(image, 0, 0)
+    return decodeTerrarium(ctx.getImageData(0, 0, size, size).data)
+  }
+  return readTiles(sourceTiles, x, y, signal, decode)
 }
 
 // Differentiate once on the native DEM, before splitting a parent among
@@ -69,11 +67,11 @@ async function shadedTile(blob: Blob, level: number, x: number, y: number) {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue
-      const neighbour = cache.get([level, x + dx, y + dy].join('/'))
+      const neighbour = sourceTiles.peek(level, x + dx, y + dy)
       if (!neighbour) continue
       pending.push(
         neighbour.then(async (tile) => {
-          if (tile.level !== level) return
+          if (!tile || tile.level !== level) return
           const image = await bitmap(tile.blob)
           ctx.drawImage(image, tileMargin + dx * 512, tileMargin + dy * 512)
         })
@@ -91,7 +89,7 @@ async function shadedTile(blob: Blob, level: number, x: number, y: number) {
 const parents = new Map<Blob, Promise<HTMLCanvasElement>>()
 ml.addProtocol('chuo', async ({ url }, controller) => {
   const [, kind, z, x, y] = /^chuo:\/\/(shade|dem)\/(\d+)\/(\d+)\/(\d+)/.exec(url)!
-  const { blob, level } = await load(+z, +x, +y)
+  const { blob, level } = await sourceTiles.load(+z, +x, +y, controller.signal)
   controller.signal.throwIfAborted()
   const scale = 2 ** (+z - level)
   let source: HTMLCanvasElement | ImageBitmap
@@ -132,7 +130,7 @@ ml.addProtocol('chuo', async ({ url }, controller) => {
 export async function centerLevel(map: ml.Map) {
   const z = Math.min(maximum, Math.max(0, Math.round(map.getZoom())))
   const p = ml.MercatorCoordinate.fromLngLat(map.getCenter())
-  const tile = await load(z, Math.floor(p.x * 2 ** z), Math.floor(p.y * 2 ** z))
+  const tile = await sourceTiles.load(z, Math.floor(p.x * 2 ** z), Math.floor(p.y * 2 ** z))
   return tile.level
 }
 

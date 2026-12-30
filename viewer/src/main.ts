@@ -17,8 +17,8 @@ import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
 const canLoadTiles = () => archives || navigator.onLine
-function hashMode() {
-  const value = new URLSearchParams(location.hash.slice(1)).get('mode')
+function hashMode(params = new URLSearchParams(location.hash.slice(1))) {
+  const value = params.get('mode')
   if (value === 'gsi' && !canLoadTiles()) return '3d'
   return value === 'cut' || value === 'top' || value === 'gsi' ? value : '3d'
 }
@@ -120,8 +120,7 @@ function initMap() {
 }
 // Check before MapLibre handles the hash. An unusable camera should fit the
 // whole line, not leave the previous (possibly highly zoomed) camera in place.
-function readView() {
-  const params = new URLSearchParams(location.hash.slice(1))
+function readView(params = new URLSearchParams(location.hash.slice(1))) {
   const parts = params.get('map')?.split('/') ?? []
   const [zoom, lat, lng, bearing = 0, pitch = 0] = parts.map(Number)
   const online = params.get('mode') === 'gsi'
@@ -155,15 +154,20 @@ function saveSelection() {
 const hasInitialView = readView()
 // Register before MapLibre so an in-page link to Z16 first lifts the 3D zoom limit.
 let ready = false
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (event) => {
   if (!ready) return
-  const next = hashMode()
+  const requested = new URLSearchParams(new URL(event.newURL).hash.slice(1))
+  const next = hashMode(requested)
   pause(false)
-  const hasView = readView()
-  const hash = location.hash
+  const hasView = readView(requested)
   if (next !== mode || !hasView) setMode(next, !hasView)
   else display(km)
-  if (hasView && location.hash !== hash) history.replaceState(history.state, '', hash)
+  // Lowering the zoom limit can write a temporary Z11 camera on moveend.
+  // MapLibre reads the hash next. Give it the validated link, including
+  // the absence of a camera when the requested view fell back to overview.
+  requested.set('mode', next)
+  const hash = '#' + requested.toString().replaceAll('%2F', '/')
+  if (location.hash !== hash) history.replaceState(history.state, '', hash)
 })
 const map = initMap()
 let railway: ReturnType<typeof createOverlay> | undefined
